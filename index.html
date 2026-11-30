@@ -106,6 +106,8 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .dlo{fill:none;stroke:rgba(15,23,42,.45);stroke-width:5.5}
 .dpu{fill:var(--acc)}.dpf{fill:var(--bg);stroke:var(--mut);stroke-width:1.5}
 @media print{#app,#hint,#toast,.dbar button{display:none!important}#diag{position:static;display:block!important}#dBody{overflow:visible}#dBody svg{width:100%;height:auto}:root{--bg:#fff;--ink:#000;--soft:#f3f4f6;--line:#ccc;--mut:#444}}
+.tubes{display:flex;flex-wrap:wrap;gap:6px}
+.tube{display:inline-flex;align-items:center;gap:5px;font-size:13px;background:var(--soft);border-radius:6px;padding:3px 7px;white-space:nowrap}
 .link{border:0;background:none;padding:0;color:var(--acc);text-decoration:underline;font-weight:600}
 .demo{background:color-mix(in srgb,var(--sel) 18%,var(--bg));border:1px solid color-mix(in srgb,var(--sel) 50%,var(--line));border-radius:8px;padding:8px 10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
 #hint{position:absolute;z-index:800;left:50%;top:10px;transform:translateX(-50%);width:min(560px,calc(100% - 20px));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -198,7 +200,11 @@ const KEY='ftth-mapa-v1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const fib=(n,tot)=>{n=+n;if(!n)return '';const t=Math.ceil(n/12),i=(n-1)%12;return {t,i,txt:((tot||n)>12?`T${t} ${ABNT[(t-1)%12]} · `:'')+ABNT[i],hex:ABNT_HEX[i]}};
+/* cor da fibra pelo tubo: c = cabo (usa fibras por tubo e cor dos tubos) ou nº total de fibras */
+const fib=(n,c)=>{n=+n;if(!n)return '';const pr=c&&typeof c==='object'?c.props:null,tot=pr?+pr.fibras:+(c||n),fpt=pr&&+pr.fpt||12,cor=!(pr&&pr.tubos==='Sem cor');
+ const t=Math.ceil(n/fpt),i=(n-1)%fpt,tn=Math.ceil(tot/fpt);
+ const tube=tn>1?(cor?`T${t} ${ABNT[(t-1)%12]}${t>12?' listrado':''}`:`Tubo ${t}`)+' · ':'';
+ return {t,i,txt:tube+ABNT[i],hex:ABNT_HEX[i],th:tn>1&&cor?ABNT_HEX[(t-1)%12]:null}};
 const dot=hex=>`<i class="dot" style="background:${hex}"></i>`;
 const fmtM=m=>m>=1000?(m/1000).toFixed(2).replace('.',',')+' km':Math.round(m)+' m';
 
@@ -216,7 +222,7 @@ function defaults(t){return{
  reserva:{metros:20,cabo:'',local:''},
  derivacao:{},
  cliente:{codigo:'',endereco:'',plano:'',onu:'',status:'Ativo'},
- cabo:{fibras:12,tipo:'Distribuição',modelo:'ASU 80',ramal:'',reserva:0,lancamento:'Aéreo'},
+ cabo:{fibras:12,fpt:12,tubos:'Coloridos',tipo:'Distribuição',modelo:'ASU 80',ramal:'',reserva:0,lancamento:'Aéreo'},
  drop:{fibras:1,tipo:'Drop flat',reserva:0},
  semposte:{motivo:'Sem poste'}
 }[t]}
@@ -471,7 +477,7 @@ function traceSec(){if(!trace||trace.id!==sel)return '';const r=trace.r,st=trace
  for(const n of st){const B=get(n.box);
   if(n.t==='pop')rows+=`<li><b>${esc(B?.name||'POP')}</b> · GBIC ${dbm(n.g)} → sai no cabo com <b>${dbm(n.P)}</b> <span class="mut">(conector −${dB(PW.conector)})</span></li>`;
   if(n.t==='arr'){const c=get(n.c),loss=n.Pin-n.P,fl=prev!=null?prev-n.Pin:0;
-   rows+=`<li>${fl>0.001?`<span class="mut">${c&&c.type==='drop'?'conector da porta':'fusão'} −${dB(fl)}</span><br>`:''}${c&&c.type==='cabo'?`${esc(c.name)} fibra ${n.f} ${dot(fib(n.f).hex)} ${fib(n.f,c.props.fibras).txt}`:esc(c?.name||'')} · ${fmtM(n.len)} <span class="mut">(−${dB(loss)})</span><br>→ chega em <b>${esc(B?.name||'?')}</b> com <b>${dbm(n.P)}</b></li>`}
+   rows+=`<li>${fl>0.001?`<span class="mut">${c&&c.type==='drop'?'conector da porta':'fusão'} −${dB(fl)}</span><br>`:''}${c&&c.type==='cabo'?`${esc(c.name)} fibra ${n.f} ${dot(fib(n.f,c).hex)} ${fib(n.f,c).txt}`:esc(c?.name||'')} · ${fmtM(n.len)} <span class="mut">(−${dB(loss)})</span><br>→ chega em <b>${esc(B?.name||'?')}</b> com <b>${dbm(n.P)}</b></li>`}
   if(n.t==='spl')rows+=`<li>${prev!=null&&prev-n.P>0?'':''}Splitter ${esc(n.ratio)} em ${esc(B?.name||'')}${n.est?' (presumido)':''} → <b>${dbm(n.P)}</b> <span class="mut">(fusão + splitter −${dB((prev??n.P)-n.P)})</span></li>`;
   prev=n.P}
  const it=get(sel),fin=it.type==='cliente'?`Conector da ONU −${dB(PW.conector)} → <b>${dbm(r.p)}</b> na ONU`:it.type==='cto'&&SIG.port[it.id]?`Conector da porta −${dB(PW.conector)} → <b>${dbm(r.p)}</b> na porta`:'';
@@ -492,8 +498,8 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
    svg+=`<g><rect x="${x}" y="${y}" width="190" height="${h}" rx="8" class="dc"/><rect x="${x}" y="${y}" width="190" height="${HH}" rx="8" fill="${capColor(c.props.fibras)}"/><rect x="${x}" y="${y+HH-8}" width="190" height="8" fill="${capColor(c.props.fibras)}"/>
    <text x="${x+10}" y="${y+19}" class="dh">${esc(c.name)} · ${c.props.fibras} FO</text>
    <text x="${x+10}" y="${y+HH+14}" class="dm" ${fs.length?'visibility="hidden"':''}>sem fusões</text>`;
-   fs.forEach((f,i)=>{const yy=y+HH+12+i*RH,px=side==='L'?x+190:x;const ff=fib(f,c.props.fibras);
-    svg+=`<circle cx="${px}" cy="${yy}" r="7" fill="${ff.hex}" class="df"/><text x="${side==='L'?x+10:x+18}" y="${yy+4}" class="dt">F${f} ${esc(ff.txt)}</text>`;
+   fs.forEach((f,i)=>{const yy=y+HH+12+i*RH,px=side==='L'?x+190:x;const ff=fib(f,c);
+    svg+=`${ff.th?`<circle cx="${px}" cy="${yy}" r="10" fill="${ff.th}" class="df"/>`:''}<circle cx="${px}" cy="${yy}" r="7" fill="${ff.hex}" class="df"/><text x="${side==='L'?x+10:x+18}" y="${yy+4}" class="dt">F${f} ${esc(ff.txt)}</text>`;
     pos[c.id+':'+f]={x:px,y:yy,side,hex:ff.hex}});
    svg+=`<text x="${x+(side==='L'?0:190)}" y="${y+h+13}" class="dm" text-anchor="${side==='L'?'start':'end'}">${side==='L'?'vem de':'vai para'} ${esc(o?.name||'ponta solta')}</text></g>`;
    y+=h+G+10}return y};
@@ -520,7 +526,7 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
   `<p class="mut" style="margin:8px 12px">${W>box.clientWidth?'Arraste para o lado para ver o diagrama inteiro, ou deite o celular. ':''}Esquerda: cabos que chegam. Direita: cabos que saem. Linhas coloridas: fusões (cor da fibra). ${presume?'Linha tracejada: ligação presumida, sem fusão cadastrada.':''} ${!fu.length&&!presume?'Esta caixa ainda não tem fusões cadastradas.':''}</p>`}
 const lvl=v=>v>-8?['#d97706','alto demais (saturação)']:v>=-25?['#16a34a','bom']:v>=-27?['#d97706','limite']:['#dc2626','ruim'];
 const badge=v=>{const [c,t]=lvl(v);return `<span class="sig" style="--c:${c}"><b>${dbm(v)}</b> ${t}</span>`};
-function sigInfo(r){if(!r)return '';const c=get(r.c);return `Vem do ${esc(r.pop)} por ${esc(c?.name||'?')}${c&&c.type==='cabo'?` fibra ${r.f} (${fib(r.f,c.props.fibras).txt})`:''} · ${fmtM(r.dist)} de cabo · ${r.fus} fus${r.fus===1?'ão':'ões'} · ${r.spl} splitter${r.spl===1?'':'s'}${r.spl?` (${r.sl.toFixed(1).replace('.',',')} dB)`:''}`}
+function sigInfo(r){if(!r)return '';const c=get(r.c);return `Vem do ${esc(r.pop)} por ${esc(c?.name||'?')}${c&&c.type==='cabo'?` fibra ${r.f} (${fib(r.f,c).txt})`:''} · ${fmtM(r.dist)} de cabo · ${r.fus} fus${r.fus===1?'ão':'ões'} · ${r.spl} splitter${r.spl===1?'':'s'}${r.spl?` (${r.sl.toFixed(1).replace('.',',')} dB)`:''}`}
 function sigSec(it){const t=it.type;let h='<div class="sec"><h3>Sinal estimado</h3>';
  const r=t==='cto'?(SIG.port[it.id]||SIG.box[it.id]):t==='cliente'?SIG.cli[it.id]:SIG.box[it.id];
  if(!r)return h+`<p class="mut" style="margin:0">Sem caminho até um POP. Ligue os cabos até o POP (e cadastre as fusões) para calcular.</p></div>`;
@@ -580,8 +586,9 @@ function detail(it){
  if(t==='cliente')h+=`<div class="grid2">${fld('p.codigo','Código / contrato',p.codigo)}${fld('p.status','Situação',p.status,'',['Ativo','Suspenso','Cancelado','Instalação'])}</div>${fld('p.endereco','Endereço',p.endereco)}<div class="grid2">${fld('p.plano','Plano',p.plano)}${fld('p.onu','ONU (serial)',p.onu)}</div>`;
  if(isCab(t)){const len=lenOf(it.coords);
   h+=`<dl class="kv"><dt>De</dt><dd>${nm(it.from)}</dd><dt>Para</dt><dd>${nm(it.to)}</dd><dt>Traçado</dt><dd>${fmtM(len)}</dd><dt>Reservas</dt><dd>${fmtM(resM(it))}${resOf(it).length?' ('+resOf(it).map(r=>nm(r.id)+' '+(+r.props.metros||0)+' m').join(', ')+')':''}</dd><dt>Total c/ reserva</dt><dd><b>${fmtM(len+resM(it))}</b></dd>${SHARED.by[it.id]?`<dt>Divide a rua com</dt><dd>${[...SHARED.by[it.id]].map(id=>nm(id)+' ('+get(id).props.fibras+' FO)').join(', ')}</dd>`:''}</dl>`;
-  h+=t==='cabo'?`<div class="grid2">${fld('p.fibras','Fibras (FO)',p.fibras,'',[2,4,6,12,24,36,48,72,96,144])}${fld('p.modelo','Cabo (vão)',p.modelo,'',['ASU 80','ASU 120','AS 200','Drop / outro'])}${fld('p.tipo','Uso',p.tipo,'',['Tronco','Distribuição','Atendimento'])}${ram()}${fld('p.lancamento','Lançamento',p.lancamento,'',['Aéreo','Subterrâneo','Espinado'])}${fld('p.reserva','Reserva sem ponto no mapa (m)',p.reserva,'number')}</div>`
+  h+=t==='cabo'?`<div class="grid2">${fld('p.fibras','Fibras (FO)',p.fibras,'',[2,4,6,12,24,36,48,72,96,144])}${fld('p.modelo','Cabo (vão)',p.modelo,'',['ASU 80','ASU 120','AS 200','Drop / outro'])}${fld('p.fpt','Fibras por tubo',p.fpt,'',[12,6])}${fld('p.tubos','Cor dos tubos',p.tubos,'',['Coloridos','Sem cor'])}${fld('p.tipo','Uso',p.tipo,'',['Tronco','Distribuição','Atendimento'])}${ram()}${fld('p.lancamento','Lançamento',p.lancamento,'',['Aéreo','Subterrâneo','Espinado'])}${fld('p.reserva','Reserva sem ponto no mapa (m)',p.reserva,'number')}</div>`
    :`<div class="grid2">${fld('p.tipo','Tipo',p.tipo,'',['Drop flat','Drop circular','Drop compacto'])}${fld('p.reserva','Reserva (m)',p.reserva,'number')}</div>`;
+  if(t==='cabo'){const fpt=+p.fpt||12,tn=Math.ceil(+p.fibras/fpt);h+=`<div class="f"><label>Tubos (${tn} × ${fpt} fibras)</label><div class="tubes">${Array.from({length:tn},(_,k)=>{const a=k*fpt+1,b=Math.min(+p.fibras,(k+1)*fpt);return `<span class="tube"><i class="dot" style="background:${p.tubos==='Sem cor'?'transparent':ABNT_HEX[k%12]}"></i>${p.tubos==='Sem cor'?'Tubo '+(k+1):'T'+(k+1)+' '+ABNT[k%12]+(k>=12?' listrado':'')} <span class="mut">F${a}–${b}</span></span>`}).join('')}</div><label style="margin-top:6px">Fibras dentro de cada tubo</label><div class="tubes">${Array.from({length:Math.min(fpt,+p.fibras)},(_,i)=>`<span class="tube">${dot(ABNT_HEX[i])}${i+1} ${ABNT[i]}</span>`).join('')}</div></div>`}
   h+=`<p class="mut" style="margin:0 0 10px">Arraste os pontos brancos no mapa para ajustar o traçado.</p>`;
  }
  h+=fld('obs','Observações',it.obs,'area')+`</div>`;
@@ -601,12 +608,12 @@ function endOpts(it,v){const ls=linesAt(it.id),others=db.items.filter(l=>isCab(l
 function fibOpts(it,c,v){
  if(!c)return '<option value="0">—</option>';
  if(c.startsWith('spl:')){const s=it.props.splitters[+c.slice(4)];const n=s?+s.ratio.split(':')[1]:0;return `<option value="0" ${!+v?'selected':''}>Entrada</option>`+Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>Saída ${i+1}</option>`).join('')}
- const l=get(c);const n=l?+l.props.fibras:0;return Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>F${i+1} ${fib(i+1,n).txt}</option>`).join('')}
+ const l=get(c);const n=l?+l.props.fibras:0;return Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>F${i+1} ${fib(i+1,l).txt}</option>`).join('')}
 function fusDest(it,x){const parts=[];
  for(const e of [x.a,x.b]){if(!e.c||e.c.startsWith('spl:'))continue;const l=get(e.c);if(!l)continue;const o=l.from===it.id?l.to:l.from;const out=SIG.out[l.id+':'+e.f+':'+it.id];
   parts.push(`${esc(l.name)} F${e.f} ${l.from===it.id||l.to!==it.id?'→ vai para':'← vem de'} <b>${esc(get(o)?.name||'ponta solta')}</b>${out&&(l.from===it.id)?' · '+dbm(out.p-lenM(l)/1000*PW.db_km):''}`)}
  return parts.length?`<span class="mut" style="grid-column:1/-1;font-size:13px">${parts.join(' &nbsp;|&nbsp; ')}</span>`:''}
-function endDot(c,f){if(!c||c.startsWith('spl:')||!+f)return '<i class="dot" style="visibility:hidden"></i>';return dot(fib(f).hex)}
+function endDot(c,f){if(!c||c.startsWith('spl:')||!+f)return '<i class="dot" style="visibility:hidden"></i>';return dot(fib(f,get(c)).hex)}
 function fusSec(it){const fu=it.props.fusoes;
  return `<div class="sec"><h3>Fusões ${it.type==='ceo'?`<span class="mut">${fu.length}/${it.props.capacidade}</span>`:''}<button class="btn sm" data-a="addFus">+ Fusão</button></h3><div class="tbl">${fu.map((x,k)=>`<div class="trow"><select class="mini" data-fu="${k}" data-fe="a" data-fk="c">${endOpts(it,x.a.c)}</select><span>${endDot(x.a.c,x.a.f)}</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="c">${endOpts(it,x.b.c)}</select><button class="x" data-a="rmFus" data-k="${k}" aria-label="Remover">×</button><select class="mini" data-fu="${k}" data-fe="a" data-fk="f">${fibOpts(it,x.a.c,x.a.f)}</select><span style="text-align:center">→</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="f">${fibOpts(it,x.b.c,x.b.f)}</select><span>${endDot(x.b.c,x.b.f)}</span>${fusDest(it,x)}</div>`).join('')||'<p class="mut" style="margin:0">Nenhuma fusão. Cores das fibras no padrão ABNT (1 Verde, 2 Amarelo, 3 Branco, 4 Azul…).</p>'}</div></div>`}
 function portSec(it){const p=it.props;const cl=db.items.filter(c=>c.type==='cliente');
@@ -621,13 +628,13 @@ function portSec(it){const p=it.props;const cl=db.items.filter(c=>c.type==='clie
 const pb=$('#pBody');
 pb.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;const pos=e.target.selectionStart;renderPanel();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}});
 pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;commit();const d=el.dataset;
- if(d.k){let v=el.value;if(el.type==='number'||['p.portas','p.fibras','p.fibraSpl'].includes(d.k))v=+v||0;if(d.k==='p.gbic')v=parseFloat(v.replace(',','.'))||0;
+ if(d.k){let v=el.value;if(el.type==='number'||['p.portas','p.fibras','p.fibraSpl','p.fpt'].includes(d.k))v=+v||0;if(d.k==='p.gbic')v=parseFloat(v.replace(',','.'))||0;
   if(d.k.startsWith('p.'))it.props[d.k.slice(2)]=v;else it[d.k]=v;
   if(d.k==='name')$('#gT').textContent=v;}
  if(d.sp)it.props.splitters[+d.sp][d.sk]=el.value;
  if(d.fu){const x=it.props.fusoes[+d.fu][d.fe];if(d.fk==='c'){x.c=el.value;x.f=el.value.startsWith('spl:')?0:1}else x.f=+el.value}
  if(d.port){if(el.value)it.props.ocup[d.port]=el.value;else delete it.props.ocup[d.port]}
- save();renderMap();calcSignal();if(d.sp||d.fu||d.port||['p.portas','p.fibraSpl','p.fibras','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
+ save();renderMap();calcSignal();if(d.sp||d.fu||d.port||['p.portas','p.fibraSpl','p.fibras','p.fpt','p.tubos','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
 });
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
