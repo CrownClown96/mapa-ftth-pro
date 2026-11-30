@@ -128,6 +128,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .sel .mk{outline:3px solid var(--sel);outline-offset:2px}
 .vx{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--sel)}
 .gps{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,115,232,.25)}
+.leaflet-interactive:focus,.leaflet-container path:focus{outline:none}
 .leaflet-tooltip{font-size:12px;padding:2px 6px}
 .lbl{background:rgba(255,255,255,.85);border:0;box-shadow:none;color:#111;font-weight:600}
 .lbl::before{display:none}
@@ -209,7 +210,7 @@ function commit(){hist.push(JSON.stringify(db));if(hist.length>50)hist.shift()}
 const get=id=>db.items.find(i=>i.id===id);
 const nextName=t=>{const p=T[t].p;let n=db.items.filter(i=>i.type===t).length+1;let nm;do{nm=p+'-'+String(n).padStart(2,'0');n++}while(db.items.some(i=>i.name===nm));return nm};
 function defaults(t){return{
- cto:{portas:8,status:'Ativa',endereco:'',ramal:'',medido:'',splitters:[{ratio:'1:8',nivel:'Secundário'}],fusoes:[],ocup:{}},
+ cto:{portas:8,fibraSpl:1,status:'Ativa',endereco:'',ramal:'',medido:'',splitters:[{ratio:'1:8',nivel:'Secundário'}],fusoes:[],ocup:{}},
  ceo:{funcao:'Emenda de rompimento',ramal:'',modelo:'',capacidade:24,medido:'',splitters:[],fusoes:[]},
  pop:{olt:'',pons:16,gbic:3},
  reserva:{metros:20,cabo:'',local:''},
@@ -328,22 +329,25 @@ map.on('zoomend',()=>renderMap());
 $('#tools').innerHTML=ORDER.map(t=>`<button class="tool" data-t="${t}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="position:static;${t==='cliente'?'':'width:20px;height:20px'}">${t==='derivacao'?'<i>D</i>':T[t].ch}</span>`:`<svg width="22" height="14"><path d="M1 12 L9 4 L21 8" fill="none" style="stroke:${t==='cabo'?'var(--ink)':T[t].c}" stroke-width="${t==='drop'?2.5:t==='semposte'?5:4}" ${t==='drop'?'stroke-dasharray="5 4"':t==='semposte'?'stroke-dasharray="0.5 6" stroke-linecap="round"':''}/></svg>`}${T[t].l}</button>`).join('');
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('.tool');if(!b)return;const t=b.dataset.t;mode===t?setMode(null):setMode(t)});
 function setMode(t){
- mode=t;draft=t&&T[t].g==='ln'?{type:t,coords:[],ids:[]}:null;gDraft.clearLayers();
+ mode=t;pending=null;draft=t&&T[t].g==='ln'?{type:t,coords:[],ids:[]}:null;gDraft.clearLayers();
  document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  if(t){sel=null;$('#panel').classList.add('min')}
  renderHint();renderAll();
 }
 function renderHint(){
  const h=$('#hint');if(!mode){h.hidden=true;return}h.hidden=false;
+ if(pending){h.innerHTML=`<p>Passa mais de um cabo aqui. Vincular ${pending.t==='cto'?'a CTO':pending.t==='ceo'?'a CEO':'a derivação'} a qual?</p><div class="btns" style="flex-basis:100%">${pending.cs.map((n,i)=>`<button class="btn pri" data-h="pick" data-i="${i}"><i class="dot" style="background:${capColor(n.c.props.fibras)}"></i> ${esc(n.c.name)} · ${n.c.props.fibras} FO</button>`).join('')}<button class="btn" data-h="free">Não vincular</button><button class="btn" data-h="cancel">Cancelar</button></div>`;return}
  if(T[mode].g==='pt'){
-  h.innerHTML=`<p>${mode==='reserva'?'Toque em cima do cabo, no poste onde ficou a reserva técnica.':`Toque no mapa onde fica ${mode==='cliente'?'o cliente':'a '+T[mode].l}.`}</p><button class="btn" data-h="gps">Usar meu GPS</button><button class="btn" data-h="cancel">Cancelar</button>`;
+  h.innerHTML=`<p>${mode==='reserva'?'Toque em cima do cabo, no poste onde ficou a reserva técnica.':`Toque no mapa onde fica ${mode==='cliente'?'o cliente':'a '+T[mode].l}.${['ceo','cto','derivacao'].includes(mode)?' Em cima de um cabo, ela fica vinculada a ele.':''}`}</p><button class="btn" data-h="gps">Usar meu GPS</button><button class="btn" data-h="cancel">Cancelar</button>`;
  }else{
   const n=draft.coords.length;
   h.innerHTML=`<p>${mode==='semposte'?(n?`${n} ponto${n>1?'s':''} · ${fmtM(lenOf(draft.coords))}. Toque no fim do trecho sem poste.`:'Toque no início da rua (ou trecho) onde não passa poste.'):n?`${n} ponto${n>1?'s':''} · ${fmtM(lenOf(draft.coords))}. Continue tocando no traçado e termine numa caixa.`:`Toque na caixa de origem (${mode==='drop'?'CTO':'POP, CEO ou CTO'}) e siga o traçado pelos postes.`}</p>${n?'<button class="btn" data-h="back">Desfazer ponto</button>':''}<button class="btn" data-h="cancel">Cancelar</button>${n>1?'<button class="btn pri" data-h="done">Concluir</button>':''}`;
  }
 }
 $('#hint').addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.dataset.h;if(!a)return;
- if(a==='cancel')setMode(null);
+ if(a==='cancel'){pending=null;setMode(null)}
+ if(a==='pick')placeOn(pending.t,pending.cs[+e.target.closest('[data-i]').dataset.i]);
+ if(a==='free')placeFree(pending.t,pending.ll);
  if(a==='back'){draft.coords.pop();draft.ids.pop();drawDraft();renderHint()}
  if(a==='done')finishLine();
  if(a==='gps')withGps(p=>addPoint(mode,L.latLng(p[0],p[1])));
@@ -367,14 +371,43 @@ function nearCable(ll,px=30){const p=map.latLngToLayerPoint(ll);let best=null,bd
  for(const c of db.items.filter(i=>i.type==='cabo')){const pts=c.coords.map(x=>map.latLngToLayerPoint(x));
   for(let i=1;i<pts.length;i++){const q=L.LineUtil.closestPointOnSegment(p,pts[i-1],pts[i]),d=q.distanceTo(p);if(d<bd){bd=d;best={c,ll:map.layerPointToLatLng(q)}}}}return best}
 function addPoint(t,ll){if(t==='reserva'){const n=nearCable(ll);if(!n)return toast('Toque em cima do cabo onde ficou a reserva');ll=n.ll;commit();const it={id:uid(),type:t,name:nextName(t),lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7),obs:'',props:Object.assign(defaults(t),{cabo:n.c.id})};db.items.push(it);save();setMode(null);select(it.id);toast(`${it.name} ligada ao ${n.c.name}`);return}
- commit();const it={id:uid(),type:t,name:nextName(t),lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7),obs:'',props:defaults(t)};db.items.push(it);save();setMode(null);select(it.id);toast(`${it.name} criado`)}
+ if(['ceo','cto','derivacao'].includes(t)){const cs=nearCables(ll);
+  if(cs.length===1)return placeOn(t,cs[0]);
+  if(cs.length>1){pending={t,ll,cs};return renderHint()}}
+ placeFree(t,ll)}
+let pending=null;
+function placeFree(t,ll){pending=null;commit();const it={id:uid(),type:t,name:nextName(t),lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7),obs:'',props:defaults(t)};db.items.push(it);save();setMode(null);select(it.id);toast(`${it.name} criado`)}
+/* cabos que passam perto do toque: um resultado por cabo, com o ponto mais próximo */
+function nearCables(ll,px=26){const p=map.latLngToLayerPoint(ll),out=[];
+ for(const c of db.items.filter(i=>i.type==='cabo')){const pts=c.coords.map(x=>map.latLngToLayerPoint(x));let bd=px,best=null;
+  for(let i=1;i<pts.length;i++){const q=L.LineUtil.closestPointOnSegment(p,pts[i-1],pts[i]),d=q.distanceTo(p);if(d<bd){bd=d;best={c,i,ll:map.layerPointToLatLng(q),d}}}
+  if(best)out.push(best)}
+ return out.sort((a,b)=>a.d-b.d)}
+/* coloca a caixa no cabo: o cabo é dividido em dois lances, um chegando e outro saindo da caixa */
+function placeOn(t,n){pending=null;const c=n.c,q=[+n.ll.lat.toFixed(7),+n.ll.lng.toFixed(7)];
+ const dA=map.distance(c.coords[0],q),dB=map.distance(c.coords[c.coords.length-1],q);
+ if(dA<5&&c.from||dB<5&&c.to){toast('Já existe uma caixa nesta ponta do cabo');return placeFree(t,n.ll)}
+ commit();const box={id:uid(),type:t,name:nextName(t),lat:q[0],lng:q[1],obs:'',props:defaults(t)};
+ if(t==='ceo')box.props.funcao='Derivação (sangria)';
+ if(t==='cto'){const base0=c.name.replace(/\/\d+$/,''),used=db.items.filter(i=>i.type==='cto'&&linesAt(i.id).some(l=>l.name.replace(/\/\d+$/,'')===base0)).map(i=>+i.props.fibraSpl||1);box.props.fibraSpl=Math.min(+c.props.fibras,used.length?Math.max(...used)+1:1)}
+ const base=c.name.replace(/\/\d+$/,'');let k=2;while(db.items.some(i=>i.name===base+'/'+k))k++;
+ const nb={id:uid(),type:'cabo',name:base+'/'+k,from:box.id,to:c.to,obs:c.obs,coords:[q,...c.coords.slice(n.i)],props:JSON.parse(JSON.stringify(c.props))};
+ nb.props.reserva=0;
+ if(!/\/\d+$/.test(c.name)&&!db.items.some(i=>i.name===base+'/1'))c.name=base+'/1';
+ const oldTo=c.to;c.coords=[...c.coords.slice(0,n.i),q];c.to=box.id;
+ const tb=get(oldTo);if(tb&&tb.props.fusoes)for(const x of tb.props.fusoes)for(const e of [x.a,x.b])if(e.c===c.id)e.c=nb.id;
+ for(const r of db.items.filter(r=>r.type==='reserva'&&r.props.cabo===c.id)){const pa=nearOn(c,r),pb=nearOn(nb,r);if(pb<pa)r.props.cabo=nb.id}
+ db.items.push(box,nb);save();setMode(null);select(box.id);toast(`${box.name} vinculada ao ${base}: ${c.name} chega e ${nb.name} sai${t==='cto'?` · splitter na fibra ${box.props.fibraSpl}`:''}`)}
+function nearOn(c,r){const p=map.latLngToLayerPoint([r.lat,r.lng]),pts=c.coords.map(x=>map.latLngToLayerPoint(x));let d=1e9;for(let i=1;i<pts.length;i++)d=Math.min(d,L.LineUtil.pointToSegmentDistance(p,pts[i-1],pts[i]));return d}
 map.on('click',e=>{
+ if(pending)return;
  if(mode&&T[mode].g==='pt')return addPoint(mode,e.latlng);
  if(draft){const n=snap(e.latlng);return addVertex(e.latlng,n)}
  if(sel){sel=null;renderAll()}
 });
 function clickItem(it,e){L.DomEvent.stopPropagation(e);
  if(draft){if(T[it.type].g==='pt')addVertex(null,it);else addVertex(e.latlng,null);return}
+ if(pending)return;
  if(mode)return addPoint(mode,e.latlng);
  select(it.id);
 }
@@ -412,7 +445,7 @@ function calcSignal(){
    if(B.type==='cto'){const pp=Ps-PW.conector;keep(S.port,bid,{...cur,...ns,c:c.id,f:s.f,p:pp});feedDrops(B,pp,ns)}
    for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c==='spl:'+k&&+e.f>0&&o.c&&!o.c.startsWith('spl:')){const l=get(o.c);if(l)st.push({...ns,c:l,f:+o.f,from:bid,P:Ps-PW.fusao,fus:ns.fus+1})}};
   if(!fu.length){
-   if(B.type==='cto'){if(s.f===1){if(sp.length){let tot=sp.reduce((a,r)=>a+SPL[r.ratio],0);const pp=P-PW.fusao-tot-PW.conector,ns={...s,dist:cur.dist,fus:s.fus+1,spl:s.spl+sp.length,sl:s.sl+tot,est:true,tr:{t:'spl',box:bid,k:-1,ratio:sp.map(r=>r.ratio).join(' + '),P:pp+PW.conector,prev:s.tr,est:true}};
+   if(B.type==='cto'){if(s.f!==(+B.props.fibraSpl||1)){others.forEach(l=>st.push({...s,c:l,from:bid,P,dist:cur.dist,est:true}))}else{if(sp.length){let tot=sp.reduce((a,r)=>a+SPL[r.ratio],0);const pp=P-PW.fusao-tot-PW.conector,ns={...s,dist:cur.dist,fus:s.fus+1,spl:s.spl+sp.length,sl:s.sl+tot,est:true,tr:{t:'spl',box:bid,k:-1,ratio:sp.map(r=>r.ratio).join(' + '),P:pp+PW.conector,prev:s.tr,est:true}};
      keep(S.port,bid,{...cur,...ns,c:c.id,f:s.f,p:pp});feedDrops(B,pp,ns)}else{const pp=P-PW.conector;keep(S.port,bid,{...cur,p:pp,est:true});feedDrops(B,pp,{...s,dist:cur.dist,est:true})}}}
    else others.forEach(l=>st.push({...s,c:l,from:bid,P:P-PW.fusao,dist:cur.dist,fus:s.fus+1,est:true}));
    continue}
@@ -494,9 +527,10 @@ function sigSec(it){const t=it.type;let h='<div class="sec"><h3>Sinal estimado</
  if(t==='cto'&&SIG.port[it.id])h+=`<p style="margin:0 0 6px">Nas portas da CTO: ${badge(r.p)}</p>`;
  else if(t==='cliente')h+=`<p style="margin:0 0 6px">Na ONU do cliente: ${badge(r.p)}</p>`;
  else h+=`<p style="margin:0 0 6px">Chegando na caixa (melhor fibra): <b>${dbm(r.p)}</b></p>`;
+ if(t==='cto'&&!SIG.port[it.id])h+=`<p style="margin:0 0 6px;color:#c2410c">A fibra ${+it.props.fibraSpl||1} do splitter não está chegando com sinal. Cadastre a fusão dela na caixa anterior ou escolha outra fibra.</p>`;
  if(t==='ceo')(it.props.splitters||[]).forEach((x,k)=>{const q=SIG.spl[it.id+':'+k];h+=`<p style="margin:0 0 6px">Saídas do S${k+1} (${x.ratio}): ${q?badge(q.p):'<span class="mut">sem fibra chegando na entrada</span>'}</p>`});
  h+=`<p class="mut" style="margin:0">${sigInfo(r)}.</p>`;
- if(r.est)h+=`<p class="mut" style="margin:6px 0 0">⚑ Estimativa: faltam fusões cadastradas em alguma caixa do caminho. Considerei emenda reta (mesma fibra) nas CEOs e a fibra 1 indo para o splitter nas CTOs.</p>`;
+ if(r.est)h+=`<p class="mut" style="margin:6px 0 0">⚑ Estimativa: faltam fusões cadastradas em alguma caixa do caminho. Considerei emenda reta (mesma fibra) nas CEOs e, nas CTOs, a fibra escolhida indo para o splitter e as demais passando direto.</p>`;
  const m=parseFloat(String(it.props.medido||'').replace(',','.'));
  if(!isNaN(m)&&t!=='cliente')h+=`<p style="margin:6px 0 0">Medido: <b>${dbm(m)}</b> · diferença ${(m-r.p).toFixed(1).replace('.',',')} dB${Math.abs(m-r.p)>2?' <span style="color:#dc2626">(verifique fusões e curvas)</span>':''}</p>`;
  return h+'</div>'}
@@ -518,7 +552,7 @@ function network(s){
  <p class="mut" style="margin:10px 0 0">Portas de CTO: ${s.used} usadas de ${s.ports}${s.ports?` (${Math.round(s.used/s.ports*100)}%)`:''}.</p>
  ${db.demo?`<div class="demo"><span>Mostrando uma rede de <b>exemplo</b>.</span><button class="btn sm" data-a="clearDemo">Começar do zero</button></div>`:''}</div>
  <div class="sec"><input class="mini" id="q" placeholder="Buscar por nome, código ou endereço" value="${esc(q)}" style="font-size:16px;padding:9px 10px">
- ${ORDER.map(t=>{const l=list.filter(i=>i.type===t);if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${T[t].c};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
+ ${ORDER.map(t=>{const l=list.filter(i=>i.type===t);if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
  <div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
@@ -538,7 +572,7 @@ function detail(it){
  h+=`</div>`+traceSec()+`<div class="sec">`+fld('name','Nome / identificação',it.name);
  const ram=()=>`<div class="f"><label for="f_ramal">Ramal</label><input id="f_ramal" data-k="p.ramal" list="ramais" value="${esc(p.ramal)}" placeholder="Ex.: Centro"><datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`;
  const med=()=>fld('p.medido','Potência medida (dBm, opcional)',p.medido,'text');
- if(t==='cto')h+=`<div class="grid2">${fld('p.portas','Portas',p.portas,'',[4,8,16,24])}${fld('p.status','Situação',p.status,'',['Projetada','Ativa','Lotada','Com defeito'])}${ram()}${med()}</div>`+fld('p.endereco','Endereço / poste',p.endereco);
+ if(t==='cto')h+=`<div class="grid2">${fld('p.portas','Portas',p.portas,'',[4,8,16,24])}${fld('p.status','Situação',p.status,'',['Projetada','Ativa','Lotada','Com defeito'])}${ram()}${med()}${p.fusoes.length?'':fld('p.fibraSpl','Fibra que alimenta o splitter',p.fibraSpl,'',Array.from({length:Math.max(12,...linesAt(it.id).filter(l=>l.type==='cabo').map(l=>+l.props.fibras))},(_,i)=>i+1))}</div>`+fld('p.endereco','Endereço / poste',p.endereco);
  if(t==='ceo')h+=fld('p.funcao','Função da CEO',p.funcao,'',['Emenda de rompimento','Derivação (sangria)','Emenda de passagem','Atendimento (splitter)'])+`<div class="grid2">${ram()}${fld('p.modelo','Modelo',p.modelo)}${fld('p.capacidade','Capacidade (fusões)',p.capacidade,'number')}${med()}</div><p class="mut" style="margin:0 0 10px">Splitter dentro: <b>${p.splitters.length?p.splitters.map(x=>x.ratio).join(', '):'não'}</b>. Cabos: ${linesAt(it.id).filter(l=>l.to===it.id).length} chegando, ${linesAt(it.id).filter(l=>l.from===it.id).length} saindo.</p>`;
  if(t==='pop')h+=`<div class="grid2">${fld('p.olt','OLT',p.olt)}${fld('p.pons','Portas PON',p.pons,'number')}${fld('p.gbic','Potência do GBIC/SFP (dBm)',p.gbic,'text')}</div><p class="mut" style="margin:0 0 10px">GPON classe B+ sai com +1,5 a +5 dBm; classe C+ com +3 a +7 dBm.</p>`;
  if(t==='reserva'){const c=get(p.cabo);h+=`<div class="grid2">${fld('p.metros','Metros de reserva',p.metros,'number')}<div class="f"><label for="f_cabo">Cabo</label><select id="f_cabo" data-k="p.cabo"><option value="">—</option>${db.items.filter(i=>i.type==='cabo').map(l=>`<option value="${esc(l.id)}" ${l.id===p.cabo?'selected':''}>${esc(l.name)} (${l.props.fibras} FO)</option>`).join('')}</select></div></div>${fld('p.local','Poste / local',p.local)}<p class="mut" style="margin:0 0 10px">${c?`Somada no comprimento do ${esc(c.name)} e no cálculo de sinal.`:'Escolha o cabo para somar a reserva.'}</p>`}
@@ -587,13 +621,13 @@ function portSec(it){const p=it.props;const cl=db.items.filter(c=>c.type==='clie
 const pb=$('#pBody');
 pb.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;const pos=e.target.selectionStart;renderPanel();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}});
 pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;commit();const d=el.dataset;
- if(d.k){let v=el.value;if(el.type==='number'||['p.portas','p.fibras'].includes(d.k))v=+v||0;if(d.k==='p.gbic')v=parseFloat(v.replace(',','.'))||0;
+ if(d.k){let v=el.value;if(el.type==='number'||['p.portas','p.fibras','p.fibraSpl'].includes(d.k))v=+v||0;if(d.k==='p.gbic')v=parseFloat(v.replace(',','.'))||0;
   if(d.k.startsWith('p.'))it.props[d.k.slice(2)]=v;else it[d.k]=v;
   if(d.k==='name')$('#gT').textContent=v;}
  if(d.sp)it.props.splitters[+d.sp][d.sk]=el.value;
  if(d.fu){const x=it.props.fusoes[+d.fu][d.fe];if(d.fk==='c'){x.c=el.value;x.f=el.value.startsWith('spl:')?0:1}else x.f=+el.value}
  if(d.port){if(el.value)it.props.ocup[d.port]=el.value;else delete it.props.ocup[d.port]}
- save();renderMap();calcSignal();if(d.sp||d.fu||d.port||['p.portas','p.fibras','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
+ save();renderMap();calcSignal();if(d.sp||d.fu||d.port||['p.portas','p.fibraSpl','p.fibras','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
 });
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
