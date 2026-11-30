@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<title>Mapa FTTH Pro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+/* VOICE trabalho de campo, ferramenta técnica
+   IDEA prancheta de projeto de rede: mapa grande, legenda e ficha técnica ao lado
+   PICTURE o próprio mapa da rede, com caixas, cabos e drops desenhados
+   COLOUR fundo branco, tinta quase preta, verde escuro (conector APC) como cor principal, cores ABNT das fibras
+   TYPE sistema (rápido e legível no celular)
+   LAYOUT computador: mapa + ficha à direita (380px); celular: mapa inteiro + painel deslizante embaixo */
+:root{--bg:#fff;--ink:#14181c;--mut:#5b6670;--line:#d9dee3;--soft:#f2f4f6;--brand:#0f3d2e;--acc:#1f9d55;--warn:#c2410c;--sel:#f59e0b}
+@media(prefers-color-scheme:dark){:root{--bg:#121619;--ink:#e8ecef;--mut:#9aa5ae;--line:#2c3439;--soft:#1b2125;--brand:#0b2a20;--acc:#34c472}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+#app{display:grid;grid-template-rows:auto auto 1fr;height:100%}
+header{display:flex;align-items:center;gap:8px;background:var(--brand);color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px))}
+header h1{font-size:18px;margin:0 auto 0 0;letter-spacing:-.01em;white-space:nowrap}
+header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
+.hb{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;height:38px;min-width:38px;padding:0 10px;display:inline-flex;align-items:center;gap:6px}
+.hb:hover{background:rgba(255,255,255,.22)}
+.hb.on{background:#fff;color:var(--brand)}
+.hb svg{width:18px;height:18px}
+#tools{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:none}
+#tools::-webkit-scrollbar{display:none}
+.tool{flex:none;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px 0 8px;border:1px solid var(--line);background:var(--bg);border-radius:19px;white-space:nowrap}
+.tool:hover{border-color:var(--mut)}
+.tool.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg));font-weight:600}
+#main{position:relative;display:grid;grid-template-columns:1fr 380px;min-height:0}
+#map{position:relative;min-height:0;background:#e5e3df}
+#panel{border-left:1px solid var(--line);overflow:auto;background:var(--bg);display:flex;flex-direction:column}
+#grab{display:none}
+.sec{padding:14px 16px;border-bottom:1px solid var(--line)}
+.sec h2{font-size:20px;margin:0 0 2px;letter-spacing:-.01em}
+.sec h3{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.mut{color:var(--mut);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center}
+.f{display:grid;gap:4px;margin-bottom:10px}
+.f label{font-size:13px;color:var(--mut)}
+.f input,.f select,.f textarea,.mini{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;font-size:16px;width:100%}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;height:38px;padding:0 12px;white-space:nowrap}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.dan{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.btn.dan.arm{background:var(--warn);color:#fff}
+.btn.sm{height:30px;padding:0 9px;font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px 6px;border-radius:8px}
+.item:hover{background:var(--soft)}
+.item .nm{font-weight:600}
+.item .ds{margin-left:auto;color:var(--mut);font-size:13px;white-space:nowrap}
+.grp{font-size:13px;color:var(--mut);margin:12px 6px 2px}
+.tbl{display:grid;gap:6px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:6px;align-items:center;background:var(--soft);border-radius:8px;padding:6px}
+.trow.s{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.mini{padding:5px 6px;font-size:14px;border-radius:6px}
+.x{border:0;background:none;color:var(--mut);font-size:18px;width:30px;height:30px;border-radius:6px}
+.x:hover{background:var(--line)}
+.ports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.port{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:6px}
+.port b{font-size:13px;text-align:center;border-radius:6px;background:var(--soft);padding:6px 0}
+.port.used b{background:var(--acc);color:#fff}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.35);vertical-align:-1px;flex:none}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-bottom:10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-variant-numeric:tabular-nums}
+.link{border:0;background:none;padding:0;color:var(--acc);text-decoration:underline;font-weight:600}
+.demo{background:color-mix(in srgb,var(--sel) 18%,var(--bg));border:1px solid color-mix(in srgb,var(--sel) 50%,var(--line));border-radius:8px;padding:8px 10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
+#hint{position:absolute;z-index:800;left:50%;top:10px;transform:translateX(-50%);width:min(560px,calc(100% - 20px));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#hint p{margin:0;flex:1 1 220px;font-size:14px}
+#hint .btn{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 40%,transparent);height:34px}
+#hint .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#toast{position:fixed;z-index:2000;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+/* marcadores */
+.mk{display:flex;align-items:center;justify-content:center;font:700 11px/1 system-ui,sans-serif;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);width:24px;height:24px}
+.mk-cto{background:#1f9d55;border-radius:6px}
+.mk-ceo{background:#6d28d9;border-radius:50%}
+.mk-pop{background:#111;border-radius:3px;width:28px;height:28px}
+.mk-derivacao{background:#d97706;transform:rotate(45deg);width:18px;height:18px;border-radius:3px}
+.mk-derivacao i{transform:rotate(-45deg);font-style:normal}
+.mk-cliente{background:#2563eb;border-radius:50%;width:16px;height:16px;font-size:0}
+.sel .mk{outline:3px solid var(--sel);outline-offset:2px}
+.vx{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--sel)}
+.gps{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,115,232,.25)}
+.leaflet-tooltip{font-size:12px;padding:2px 6px}
+.lbl{background:rgba(255,255,255,.85);border:0;box-shadow:none;color:#111;font-weight:600}
+.lbl::before{display:none}
+@media(max-width:760px){
+ #main{grid-template-columns:1fr}
+ #panel{position:absolute;z-index:1001;left:0;right:0;bottom:0;height:62%;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);transition:transform .25s;padding-bottom:env(safe-area-inset-bottom,0px)}
+ #panel.min{transform:translateY(calc(100% - 58px - env(safe-area-inset-bottom,0px)))}
+ #grab{display:flex;align-items:center;gap:10px;border:0;background:none;width:100%;padding:8px 16px 8px;min-height:58px;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+ #grab::before{content:"";position:absolute;left:50%;top:5px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line)}
+ #grab b{font-size:15px}
+ #grab span{margin-left:auto;color:var(--mut);font-size:13px}
+ header h1 small{display:none}
+ .hb .t{display:none}
+ #hint{top:8px}
+ .leaflet-bottom{bottom:62px}
+}
+@media(prefers-reduced-motion:reduce){#panel,#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <h1>Mapa FTTH Pro <small>rede óptica</small></h1>
+  <button class="hb" id="bUndo" title="Desfazer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="t">Desfazer</span></button>
+  <button class="hb" id="bGps" title="Minha localização"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="t">GPS</span></button>
+  <button class="hb" id="bFit" title="Ver rede inteira"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="t">Rede inteira</span></button>
+ </header>
+ <nav id="tools" aria-label="Adicionar elemento"></nav>
+ <div id="main">
+  <div id="map"></div>
+  <aside id="panel" class="min">
+   <button id="grab"><b id="gT">Rede</b><span id="gS"></span></button>
+   <div id="pBody"></div>
+  </aside>
+ </div>
+</div>
+<div id="hint" hidden></div>
+<div id="toast"></div>
+<input type="file" id="fImp" accept=".json,.geojson,.kml,application/json" hidden>
+<script src="lib/leaflet.js"></script>
+<script>
+{
+/* ---------- definições ---------- */
+const T={
+ pop:{l:'POP / OLT',g:'pt',p:'POP',c:'#111111',ch:'P'},
+ ceo:{l:'CEO',g:'pt',p:'CEO',c:'#6d28d9',ch:'E',full:'CEO (caixa de emenda)'},
+ cto:{l:'CTO',g:'pt',p:'CTO',c:'#1f9d55',ch:'C'},
+ derivacao:{l:'Derivação',g:'pt',p:'DER',c:'#d97706',ch:'D'},
+ cliente:{l:'Cliente',g:'pt',p:'CLI',c:'#2563eb',ch:''},
+ cabo:{l:'Cabo',g:'ln',p:'CB',c:'#1e293b'},
+ drop:{l:'Drop',g:'ln',p:'DR',c:'#ea580c'}
+};
+const ORDER=['cto','ceo','cabo','drop','cliente','derivacao','pop'];
+const ABNT=['Verde','Amarelo','Branco','Azul','Vermelho','Violeta','Marrom','Rosa','Preto','Cinza','Laranja','Aqua'];
+const ABNT_HEX=['#16a34a','#facc15','#ffffff','#2563eb','#dc2626','#7c3aed','#92400e','#f472b6','#111827','#9ca3af','#f97316','#22d3ee'];
+const SPL={'1:2':3.7,'1:4':7.3,'1:8':10.5,'1:16':13.7,'1:32':17.1,'1:64':20.5};
+const KEY='ftth-mapa-v1';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fib=n=>{n=+n;if(!n)return '';const t=Math.ceil(n/12),i=(n-1)%12;return {t,i,txt:(t>1||n>12?`T${t} `:'')+ABNT[i],hex:ABNT_HEX[i]}};
+const dot=hex=>`<i class="dot" style="background:${hex}"></i>`;
+const fmtM=m=>m>=1000?(m/1000).toFixed(2).replace('.',',')+' km':Math.round(m)+' m';
+
+/* ---------- dados ---------- */
+let db,hist=[],sel=null,mode=null,draft=null,gpsPos=null,gpsWatch=null,armed=null;
+function load(){try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s)}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar no aparelho')}}
+function commit(){hist.push(JSON.stringify(db));if(hist.length>50)hist.shift()}
+const get=id=>db.items.find(i=>i.id===id);
+const nextName=t=>{const p=T[t].p;let n=db.items.filter(i=>i.type===t).length+1;let nm;do{nm=p+'-'+String(n).padStart(2,'0');n++}while(db.items.some(i=>i.name===nm));return nm};
+function defaults(t){return{
+ cto:{portas:8,status:'Ativa',endereco:'',splitters:[{ratio:'1:8',nivel:'Secundário'}],fusoes:[],ocup:{}},
+ ceo:{modelo:'',capacidade:24,splitters:[],fusoes:[]},
+ pop:{olt:'',pons:16},
+ derivacao:{},
+ cliente:{codigo:'',endereco:'',plano:'',onu:'',status:'Ativo'},
+ cabo:{fibras:12,tipo:'Distribuição',reserva:0,lancamento:'Aéreo'},
+ drop:{fibras:1,tipo:'Drop flat',reserva:0}
+}[t]}
+function seed(){
+ const P=(id,type,name,lat,lng,props)=>({id,type,name,lat,lng,obs:'',props:Object.assign(defaults(type),props||{})});
+ const Ln=(id,type,name,from,to,coords,props)=>({id,type,name,from,to,coords,obs:'',props:Object.assign(defaults(type),props||{})});
+ const items=[
+  P('pop1','pop','POP-01',-22.9035,-47.0630,{olt:'OLT Huawei MA5800 (exemplo)',pons:16}),
+  P('ceo1','ceo','CEO-01',-22.9010,-47.0605,{modelo:'CEO 24F',capacidade:24,splitters:[{ratio:'1:8',nivel:'Primário'}],fusoes:[
+   {a:{c:'cb1',f:1},b:{c:'spl:0',f:0}},{a:{c:'spl:0',f:1},b:{c:'cb2',f:1}},{a:{c:'spl:0',f:2},b:{c:'cb3',f:1}},{a:{c:'spl:0',f:3},b:{c:'cb4',f:1}},{a:{c:'cb1',f:2},b:{c:'cb2',f:2}}]}),
+  P('cto1','cto','CTO-01',-22.8998,-47.0590,{endereco:'Rua das Palmeiras, 120 (exemplo)',ocup:{1:'cli1',2:'cli2'}}),
+  P('cto2','cto','CTO-02',-22.9022,-47.0580,{ocup:{1:'cli3'}}),
+  P('cto3','cto','CTO-03',-22.8992,-47.0622,{portas:16,splitters:[{ratio:'1:16',nivel:'Secundário'}],ocup:{1:'cli4',5:'Reservada'}}),
+  P('cli1','cliente','CLI-01',-22.8994,-47.0584,{codigo:'10231',plano:'500 Mega'}),
+  P('cli2','cliente','CLI-02',-22.9002,-47.0583,{codigo:'10232',plano:'300 Mega'}),
+  P('cli3','cliente','CLI-03',-22.9027,-47.0575,{codigo:'10240',plano:'1 Giga'}),
+  P('cli4','cliente','CLI-04',-22.8988,-47.0628,{codigo:'10251',plano:'500 Mega'}),
+  Ln('cb1','cabo','CB-01','pop1','ceo1',[[-22.9035,-47.0630],[-22.9025,-47.0619],[-22.9010,-47.0605]],{fibras:36,tipo:'Tronco',reserva:30}),
+  Ln('cb2','cabo','CB-02','ceo1','cto1',[[-22.9010,-47.0605],[-22.9004,-47.0598],[-22.8998,-47.0590]],{fibras:12,reserva:15}),
+  Ln('cb3','cabo','CB-03','ceo1','cto2',[[-22.9010,-47.0605],[-22.9016,-47.0592],[-22.9022,-47.0580]],{fibras:12}),
+  Ln('cb4','cabo','CB-04','ceo1','cto3',[[-22.9010,-47.0605],[-22.9001,-47.0613],[-22.8992,-47.0622]],{fibras:6}),
+  Ln('dr1','drop','DR-01','cto1','cli1',[[-22.8998,-47.0590],[-22.8994,-47.0584]]),
+  Ln('dr2','drop','DR-02','cto1','cli2',[[-22.8998,-47.0590],[-22.9002,-47.0583]]),
+  Ln('dr3','drop','DR-03','cto2','cli3',[[-22.9022,-47.0580],[-22.9027,-47.0575]]),
+  Ln('dr4','drop','DR-04','cto3','cli4',[[-22.8992,-47.0622],[-22.8988,-47.0628]])
+ ];
+ return {v:1,demo:true,items};
+}
+db=load()||seed();
+
+/* ---------- mapa ---------- */
+const map=L.map('map',{zoomControl:false,attributionControl:true});
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Imagens © Esri'});
+L.control.layers({'Mapa (ruas)':osm,'Satélite':sat},null,{position:'topright'}).addTo(map);
+L.control.zoom({position:'topright'}).addTo(map);
+L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+const gNet=L.featureGroup().addTo(map),gEdit=L.layerGroup().addTo(map),gDraft=L.layerGroup().addTo(map),gGps=L.layerGroup().addTo(map);
+let lay={};
+const lenOf=c=>{let s=0;for(let i=1;i<c.length;i++)s+=map.distance(c[i-1],c[i]);return s};
+const lineStyle=it=>it.type==='drop'?{color:T.drop.c,weight:2.5,dashArray:'6 5'}:{color:it.props.tipo==='Tronco'?'#0f172a':it.props.tipo==='Distribuição'?'#475569':'#64748b',weight:it.props.tipo==='Tronco'?6:it.props.fibras>=24?5:4};
+const iconOf=(it,s)=>L.divIcon({className:s?'sel':'',html:`<div class="mk mk-${it.type}">${it.type==='derivacao'?'<i>D</i>':T[it.type].ch}</div>`,iconSize:it.type==='pop'?[28,28]:it.type==='cliente'?[16,16]:[24,24]});
+
+function renderMap(){
+ gNet.clearLayers();gEdit.clearLayers();lay={};
+ const lines=db.items.filter(i=>T[i.type].g==='ln'),pts=db.items.filter(i=>T[i.type].g==='pt');
+ for(const it of lines){
+  const st=lineStyle(it);
+  const ln=L.polyline(it.coords,Object.assign({},st,it.id===sel?{color:'#f59e0b'}:{} ,{interactive:false}));
+  const hit=L.polyline(it.coords,{weight:20,opacity:0,interactive:true});
+  hit.on('click',e=>clickItem(it,e));
+  hit.bindTooltip(`${esc(it.name)} · ${it.props.fibras}F · ${fmtM(lenOf(it.coords))}`,{sticky:true});
+  gNet.addLayer(ln);gNet.addLayer(hit);lay[it.id]=ln;
+ }
+ for(const it of pts){
+  const m=L.marker([it.lat,it.lng],{icon:iconOf(it,it.id===sel),draggable:it.id===sel&&!mode,zIndexOffset:it.type==='cliente'?0:500});
+  m.on('click',e=>clickItem(it,e));
+  m.on('dragend',()=>{const p=m.getLatLng();commit();moveNode(it,p.lat,p.lng);save();renderAll()});
+  m.bindTooltip(esc(it.name),{direction:'top',offset:[0,-12],className:map.getZoom()>=17&&it.type!=='cliente'?'lbl':'',permanent:map.getZoom()>=17&&it.type!=='cliente'});
+  gNet.addLayer(m);lay[it.id]=m;
+ }
+ const s=get(sel);
+ if(s&&T[s.type].g==='ln'&&!mode){
+  s.coords.forEach((c,k)=>{
+   if((k===0&&s.from)||(k===s.coords.length-1&&s.to))return;
+   const v=L.marker(c,{draggable:true,icon:L.divIcon({className:'',html:'<div class="vx"></div>',iconSize:[14,14]})});
+   v.on('dragend',()=>{const p=v.getLatLng();commit();s.coords[k]=[p.lat,p.lng];save();renderAll()});
+   gEdit.addLayer(v);
+  });
+ }
+}
+function moveNode(it,lat,lng){
+ it.lat=+lat.toFixed(7);it.lng=+lng.toFixed(7);
+ for(const l of db.items){if(T[l.type].g!=='ln')continue;
+  if(l.from===it.id)l.coords[0]=[it.lat,it.lng];
+  if(l.to===it.id)l.coords[l.coords.length-1]=[it.lat,it.lng];}
+}
+map.on('zoomend',()=>renderMap());
+
+/* ---------- ferramentas / modos ---------- */
+$('#tools').innerHTML=ORDER.map(t=>`<button class="tool" data-t="${t}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="position:static;${t==='cliente'?'':'width:20px;height:20px'}">${t==='derivacao'?'<i>D</i>':T[t].ch}</span>`:`<svg width="22" height="14"><path d="M1 12 L9 4 L21 8" fill="none" stroke="${T[t].c}" stroke-width="${t==='drop'?2.5:4}" ${t==='drop'?'stroke-dasharray="5 4"':''}/></svg>`}${T[t].l}</button>`).join('');
+$('#tools').addEventListener('click',e=>{const b=e.target.closest('.tool');if(!b)return;const t=b.dataset.t;mode===t?setMode(null):setMode(t)});
+function setMode(t){
+ mode=t;draft=t&&T[t].g==='ln'?{type:t,coords:[],ids:[]}:null;gDraft.clearLayers();
+ document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ if(t){sel=null;$('#panel').classList.add('min')}
+ renderHint();renderAll();
+}
+function renderHint(){
+ const h=$('#hint');if(!mode){h.hidden=true;return}h.hidden=false;
+ if(T[mode].g==='pt'){
+  h.innerHTML=`<p>Toque no mapa onde fica ${mode==='cliente'?'o cliente':'a '+T[mode].l}.</p><button class="btn" data-h="gps">Usar meu GPS</button><button class="btn" data-h="cancel">Cancelar</button>`;
+ }else{
+  const n=draft.coords.length;
+  h.innerHTML=`<p>${n?`${n} ponto${n>1?'s':''} · ${fmtM(lenOf(draft.coords))}. Continue tocando no traçado e termine numa caixa.`:`Toque na caixa de origem (${mode==='drop'?'CTO':'POP, CEO ou CTO'}) e siga o traçado pelos postes.`}</p>${n?'<button class="btn" data-h="back">Desfazer ponto</button>':''}<button class="btn" data-h="cancel">Cancelar</button>${n>1?'<button class="btn pri" data-h="done">Concluir</button>':''}`;
+ }
+}
+$('#hint').addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.dataset.h;if(!a)return;
+ if(a==='cancel')setMode(null);
+ if(a==='back'){draft.coords.pop();draft.ids.pop();drawDraft();renderHint()}
+ if(a==='done')finishLine();
+ if(a==='gps')withGps(p=>addPoint(mode,L.latLng(p[0],p[1])));
+});
+function snap(ll){const p=map.latLngToContainerPoint(ll);let best=null,bd=24;
+ for(const it of db.items){if(T[it.type].g!=='pt')continue;const d=p.distanceTo(map.latLngToContainerPoint([it.lat,it.lng]));if(d<bd){bd=d;best=it}}return best}
+function addVertex(ll,node){draft.coords.push(node?[node.lat,node.lng]:[+ll.lat.toFixed(7),+ll.lng.toFixed(7)]);draft.ids.push(node?node.id:null);drawDraft();renderHint()}
+function drawDraft(){gDraft.clearLayers();if(!draft)return;
+ if(draft.coords.length)L.polyline(draft.coords,{color:'#f59e0b',weight:4,dashArray:draft.type==='drop'?'6 5':null}).addTo(gDraft);
+ draft.coords.forEach(c=>L.circleMarker(c,{radius:5,color:'#f59e0b',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(gDraft));}
+function finishLine(){
+ if(draft.coords.length<2)return toast('Marque pelo menos 2 pontos');
+ commit();const t=draft.type,from=draft.ids[0],to=draft.ids[draft.ids.length-1];
+ const it={id:uid(),type:t,name:nextName(t),from,to,coords:draft.coords,obs:'',props:defaults(t)};
+ db.items.push(it);
+ if(t==='drop'&&from&&to){const a=get(from),b=get(to);const cto=a.type==='cto'?a:b.type==='cto'?b:null,cli=a.type==='cliente'?a:b.type==='cliente'?b:null;
+  if(cto&&cli&&!Object.values(cto.props.ocup).includes(cli.id)){for(let p=1;p<=cto.props.portas;p++)if(!cto.props.ocup[p]){cto.props.ocup[p]=cli.id;toast(`${cli.name} ligado na porta ${p} da ${cto.name}`);break}}}
+ save();mode=null;draft=null;gDraft.clearLayers();document.querySelectorAll('.tool').forEach(b=>b.classList.remove('on'));renderHint();select(it.id);
+}
+function addPoint(t,ll){commit();const it={id:uid(),type:t,name:nextName(t),lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7),obs:'',props:defaults(t)};db.items.push(it);save();setMode(null);select(it.id);toast(`${it.name} criado`)}
+map.on('click',e=>{
+ if(mode&&T[mode].g==='pt')return addPoint(mode,e.latlng);
+ if(draft){const n=snap(e.latlng);return addVertex(e.latlng,n)}
+ if(sel){sel=null;renderAll()}
+});
+function clickItem(it,e){L.DomEvent.stopPropagation(e);
+ if(draft){if(T[it.type].g==='pt')addVertex(null,it);else addVertex(e.latlng,null);return}
+ if(mode)return addPoint(mode,e.latlng);
+ select(it.id);
+}
+function select(id,fly){sel=id;armed=null;renderAll();$('#panel').classList.remove('min');$('#panel').scrollTop=0;
+ const it=get(id);if(fly&&it){const mob=window.innerWidth<=760,ph=mob?$('#panel').offsetHeight:0;
+  if(T[it.type].g==='pt'){map.setView([it.lat,it.lng],Math.max(map.getZoom(),18),{animate:false});if(mob)map.panBy([0,ph/2],{animate:false})}
+  else map.fitBounds(L.latLngBounds(it.coords),{paddingTopLeft:[40,40],paddingBottomRight:[40,40+ph],animate:false})}}
+
+/* ---------- painel ---------- */
+const linesAt=id=>db.items.filter(l=>T[l.type].g==='ln'&&(l.from===id||l.to===id));
+function summary(){const c={};db.items.forEach(i=>c[i.type]=(c[i.type]||0)+1);
+ const km=db.items.filter(i=>i.type==='cabo').reduce((s,i)=>s+lenOf(i.coords)+(+i.props.reserva||0),0);
+ let ports=0,used=0;db.items.filter(i=>i.type==='cto').forEach(i=>{ports+=+i.props.portas;used+=Object.values(i.props.ocup).filter(Boolean).length});
+ return{c,km,ports,used}}
+function renderPanel(){
+ const s=summary();
+ $('#gS').textContent=`${s.c.cto||0} CTOs · ${fmtM(s.km)} de cabo`;
+ const it=get(sel);$('#gT').textContent=it?it.name:'Rede';
+ $('#pBody').innerHTML=it?detail(it):network(s);
+}
+let q='';
+function network(s){
+ const list=db.items.filter(i=>!q||(i.name+' '+(i.props.codigo||'')+' '+(i.props.endereco||'')+' '+(i.obs||'')).toLowerCase().includes(q.toLowerCase()));
+ return `<div class="sec"><h2>Resumo da rede</h2>
+ <div class="stats"><div class="stat"><b>${s.c.cto||0}</b><span>CTOs</span></div><div class="stat"><b>${s.c.ceo||0}</b><span>CEOs</span></div><div class="stat"><b>${s.c.cliente||0}</b><span>clientes</span></div><div class="stat"><b>${(s.km/1000).toFixed(1).replace('.',',')}</b><span>km de cabo</span></div></div>
+ <p class="mut" style="margin:10px 0 0">Portas de CTO: ${s.used} usadas de ${s.ports}${s.ports?` (${Math.round(s.used/s.ports*100)}%)`:''}.</p>
+ ${db.demo?`<div class="demo"><span>Mostrando uma rede de <b>exemplo</b>.</span><button class="btn sm" data-a="clearDemo">Começar do zero</button></div>`:''}</div>
+ <div class="sec"><input class="mini" id="q" placeholder="Buscar por nome, código ou endereço" value="${esc(q)}" style="font-size:16px;padding:9px 10px">
+ ${ORDER.map(t=>{const l=list.filter(i=>i.type===t);if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${T[t].c};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
+ <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
+ <div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+}
+function desc(i){const p=i.props;
+ if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length;return `${u}/${p.portas} portas`}
+ if(i.type==='ceo')return `${p.fusoes.length} fusões`;
+ if(T[i.type].g==='ln')return `${p.fibras}F · ${fmtM(lenOf(i.coords))}`;
+ if(i.type==='cliente')return p.codigo?'#'+p.codigo:'';
+ if(i.type==='pop')return p.olt||'';return ''}
+const fld=(k,label,v,type='text',opts)=>`<div class="f"><label for="f_${k}">${label}</label>${opts?`<select id="f_${k}" data-k="${k}">${opts.map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:type==='area'?`<textarea id="f_${k}" data-k="${k}" rows="2">${esc(v)}</textarea>`:`<input id="f_${k}" data-k="${k}" type="${type}" value="${esc(v)}" ${type==='number'?'inputmode="numeric" min="0"':''}>`}</div>`;
+const nm=id=>{const x=get(id);return x?`<button class="link" data-sel="${esc(id)}">${esc(x.name)}</button>`:'<span class="mut">solto</span>'};
+function detail(it){
+ const p=it.props,t=it.type;let h=`<div class="sec"><div class="row"><button class="btn sm" data-a="back">‹ Rede</button><span class="mut" style="margin-left:auto">${T[t].full||T[t].l}</span></div><h2 style="margin-top:10px">${esc(it.name)}</h2>`;
+ if(T[t].g==='pt')h+=`<p class="mut" style="margin:0">${it.lat.toFixed(6)}, ${it.lng.toFixed(6)} · arraste o ícone para mover</p>`;
+ h+=`</div><div class="sec">`+fld('name','Nome / identificação',it.name);
+ if(t==='cto')h+=`<div class="grid2">${fld('p.portas','Portas',p.portas,'',[4,8,16,24])}${fld('p.status','Situação',p.status,'',['Projetada','Ativa','Lotada','Com defeito'])}</div>`+fld('p.endereco','Endereço / poste',p.endereco);
+ if(t==='ceo')h+=`<div class="grid2">${fld('p.modelo','Modelo',p.modelo)}${fld('p.capacidade','Capacidade (fusões)',p.capacidade,'number')}</div>`;
+ if(t==='pop')h+=`<div class="grid2">${fld('p.olt','OLT',p.olt)}${fld('p.pons','Portas PON',p.pons,'number')}</div>`;
+ if(t==='cliente')h+=`<div class="grid2">${fld('p.codigo','Código / contrato',p.codigo)}${fld('p.status','Situação',p.status,'',['Ativo','Suspenso','Cancelado','Instalação'])}</div>${fld('p.endereco','Endereço',p.endereco)}<div class="grid2">${fld('p.plano','Plano',p.plano)}${fld('p.onu','ONU (serial)',p.onu)}</div>`;
+ if(T[t].g==='ln'){const len=lenOf(it.coords);
+  h+=`<dl class="kv"><dt>De</dt><dd>${nm(it.from)}</dd><dt>Para</dt><dd>${nm(it.to)}</dd><dt>Traçado</dt><dd>${fmtM(len)}</dd><dt>Total c/ reserva</dt><dd><b>${fmtM(len+(+p.reserva||0))}</b></dd></dl>`;
+  h+=t==='cabo'?`<div class="grid2">${fld('p.fibras','Fibras',p.fibras,'',[1,2,4,6,12,24,36,48,72,96,144])}${fld('p.tipo','Uso',p.tipo,'',['Tronco','Distribuição','Atendimento'])}${fld('p.lancamento','Lançamento',p.lancamento,'',['Aéreo','Subterrâneo','Espinado'])}${fld('p.reserva','Reserva técnica (m)',p.reserva,'number')}</div>`
+   :`<div class="grid2">${fld('p.tipo','Tipo',p.tipo,'',['Drop flat','Drop circular','Drop compacto'])}${fld('p.reserva','Reserva (m)',p.reserva,'number')}</div>`;
+  h+=`<p class="mut" style="margin:0 0 10px">Arraste os pontos brancos no mapa para ajustar o traçado.</p>`;
+ }
+ h+=fld('obs','Observações',it.obs,'area')+`</div>`;
+ if(t==='cto'||t==='ceo')h+=splitSec(it)+fusSec(it);
+ if(t==='cto')h+=portSec(it);
+ if(t==='cliente'){const d=linesAt(it.id).find(l=>l.type==='drop');const cto=db.items.find(c=>c.type==='cto'&&Object.values(c.props.ocup).includes(it.id));
+  h+=`<div class="sec"><h3>Atendimento</h3><dl class="kv"><dt>CTO</dt><dd>${cto?nm(cto.id)+' · porta '+Object.keys(cto.props.ocup).find(k=>cto.props.ocup[k]===it.id):'<span class="mut">sem porta ligada</span>'}</dd><dt>Drop</dt><dd>${d?nm(d.id)+' · '+fmtM(lenOf(d.coords)):'<span class="mut">sem drop</span>'}</dd></dl></div>`}
+ if(T[t].g==='pt'){const ls=linesAt(it.id);h+=`<div class="sec"><h3>Cabos ligados (${ls.length})</h3>${ls.map(l=>`<button class="item" data-sel="${esc(l.id)}"><span style="width:18px;height:4px;background:${T[l.type].c};border-radius:2px"></span><span class="nm">${esc(l.name)}</span><span class="ds">${l.props.fibras}F · ${l.from===it.id?'sai para ':'vem de '}${esc(get(l.from===it.id?l.to:l.from)?.name||'—')}</span></button>`).join('')||'<p class="mut" style="margin:0">Nenhum. Use Cabo ou Drop e toque nesta caixa.</p>'}</div>`}
+ h+=`<div class="sec"><div class="btns"><button class="btn" data-a="zoom">Centralizar no mapa</button>${T[t].g==='pt'?'<button class="btn" data-a="here">Mover para meu GPS</button>':''}<button class="btn dan ${armed==='del'?'arm':''}" data-a="del">${armed==='del'?'Toque de novo para excluir':'Excluir'}</button></div></div>`;
+ return h;
+}
+function splitSec(it){const sp=it.props.splitters;
+ return `<div class="sec"><h3>Splitters <button class="btn sm" data-a="addSpl">+ Splitter</button></h3><div class="tbl">${sp.map((s,k)=>`<div class="trow s"><select class="mini" data-sp="${k}" data-sk="ratio">${Object.keys(SPL).map(r=>`<option ${r===s.ratio?'selected':''}>${r}</option>`).join('')}</select><select class="mini" data-sp="${k}" data-sk="nivel">${['Primário','Secundário'].map(r=>`<option ${r===s.nivel?'selected':''}>${r}</option>`).join('')}</select><button class="x" data-a="rmSpl" data-k="${k}" aria-label="Remover">×</button><span class="mut" style="grid-column:1/-1">S${k+1} · perda típica ${SPL[s.ratio].toString().replace('.',',')} dB</span></div>`).join('')||'<p class="mut" style="margin:0">Nenhum splitter.</p>'}</div></div>`}
+function endOpts(it,v){const ls=linesAt(it.id),others=db.items.filter(l=>T[l.type].g==='ln'&&!ls.includes(l));
+ return `<option value="">—</option>`+it.props.splitters.map((s,k)=>`<option value="spl:${k}" ${v==='spl:'+k?'selected':''}>S${k+1} ${s.ratio}</option>`).join('')+ls.concat(others).map(l=>`<option value="${esc(l.id)}" ${v===l.id?'selected':''}>${esc(l.name)} (${l.props.fibras}F)</option>`).join('')}
+function fibOpts(it,c,v){
+ if(!c)return '<option value="0">—</option>';
+ if(c.startsWith('spl:')){const s=it.props.splitters[+c.slice(4)];const n=s?+s.ratio.split(':')[1]:0;return `<option value="0" ${!+v?'selected':''}>Entrada</option>`+Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>Saída ${i+1}</option>`).join('')}
+ const l=get(c);const n=l?+l.props.fibras:0;return Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>F${i+1} ${fib(i+1).txt}</option>`).join('')}
+function endDot(c,f){if(!c||c.startsWith('spl:')||!+f)return '<i class="dot" style="visibility:hidden"></i>';return dot(fib(f).hex)}
+function fusSec(it){const fu=it.props.fusoes;
+ return `<div class="sec"><h3>Fusões ${it.type==='ceo'?`<span class="mut">${fu.length}/${it.props.capacidade}</span>`:''}<button class="btn sm" data-a="addFus">+ Fusão</button></h3><div class="tbl">${fu.map((x,k)=>`<div class="trow"><select class="mini" data-fu="${k}" data-fe="a" data-fk="c">${endOpts(it,x.a.c)}</select><span>${endDot(x.a.c,x.a.f)}</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="c">${endOpts(it,x.b.c)}</select><button class="x" data-a="rmFus" data-k="${k}" aria-label="Remover">×</button><select class="mini" data-fu="${k}" data-fe="a" data-fk="f">${fibOpts(it,x.a.c,x.a.f)}</select><span style="text-align:center">→</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="f">${fibOpts(it,x.b.c,x.b.f)}</select><span>${endDot(x.b.c,x.b.f)}</span></div>`).join('')||'<p class="mut" style="margin:0">Nenhuma fusão. Cores das fibras no padrão ABNT (1 Verde, 2 Amarelo, 3 Branco, 4 Azul…).</p>'}</div></div>`}
+function portSec(it){const p=it.props;const cl=db.items.filter(c=>c.type==='cliente');
+ const near=cl.filter(c=>linesAt(it.id).some(l=>l.to===c.id||l.from===c.id)).map(c=>c.id);
+ const used=Object.values(p.ocup).filter(Boolean).length;
+ let loss=p.splitters.reduce((s,x)=>s+SPL[x.ratio],0);
+ return `<div class="sec"><h3>Portas <span class="mut">${used}/${p.portas} usadas</span></h3><div class="ports">${Array.from({length:+p.portas},(_,i)=>{const v=p.ocup[i+1]||'';const opts=[...new Set([...near,...(v&&get(v)?[v]:[])])];
+  return `<label class="port ${v?'used':''}"><b>${i+1}</b><select class="mini" data-port="${i+1}"><option value="">Livre</option>${opts.map(id=>`<option value="${esc(id)}" ${v===id?'selected':''}>${esc(get(id).name)}</option>`).join('')}${['Reservada','Com defeito'].map(o=>`<option ${v===o?'selected':''}>${o}</option>`).join('')}</select></label>`}).join('')}</div>
+ <p class="mut" style="margin:10px 0 0">Aparecem como opção os clientes com drop ligado a esta CTO. Perda dos splitters desta caixa: ${loss.toFixed(1).replace('.',',')} dB.</p></div>`}
+
+/* eventos do painel */
+const pb=$('#pBody');
+pb.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;const pos=e.target.selectionStart;renderPanel();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}});
+pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;commit();const d=el.dataset;
+ if(d.k){let v=el.value;if(el.type==='number'||['p.portas','p.fibras'].includes(d.k))v=+v||0;
+  if(d.k.startsWith('p.'))it.props[d.k.slice(2)]=v;else it[d.k]=v;
+  if(d.k==='name')$('#gT').textContent=v;}
+ if(d.sp)it.props.splitters[+d.sp][d.sk]=el.value;
+ if(d.fu){const x=it.props.fusoes[+d.fu][d.fe];if(d.fk==='c'){x.c=el.value;x.f=el.value.startsWith('spl:')?0:1}else x.f=+el.value}
+ if(d.port){if(el.value)it.props.ocup[d.port]=el.value;else delete it.props.ocup[d.port]}
+ save();renderMap();if(d.sp||d.fu||d.port||['p.portas','p.fibras','p.reserva'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
+});
+document.addEventListener('click',e=>{
+ const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
+ const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!pb.contains(e.target))return;const it=get(sel);
+ if(a!=='del'&&a!=='wipe')armed=null;
+ ({back(){sel=null;renderAll()},
+  zoom(){select(sel,true)},
+  here(){withGps(p=>{commit();moveNode(it,p[0],p[1]);save();renderAll();map.setView(p,19);toast('Posição atualizada pelo GPS')})},
+  del(){if(armed!=='del'){armed='del';return renderPanel()}commit();db.items=db.items.filter(i=>i!==it);
+   for(const l of db.items){if(l.from===it.id)l.from=null;if(l.to===it.id)l.to=null;if(l.props.ocup)for(const k in l.props.ocup)if(l.props.ocup[k]===it.id)delete l.props.ocup[k]}
+   sel=null;armed=null;save();renderAll();toast(`${it.name} excluído · use Desfazer se foi sem querer`)},
+  addSpl(){commit();it.props.splitters.push({ratio:'1:8',nivel:it.type==='ceo'?'Primário':'Secundário'});save();renderPanel()},
+  rmSpl(){commit();it.props.splitters.splice(+e.target.dataset.k,1);save();renderPanel()},
+  addFus(){commit();const ls=linesAt(it.id);const inn=ls.find(l=>l.to===it.id&&l.type==='cabo');it.props.fusoes.push({a:{c:inn?inn.id:'',f:1},b:{c:'',f:0}});save();renderPanel()},
+  rmFus(){commit();it.props.fusoes.splice(+e.target.dataset.k,1);save();renderPanel()},
+  clearDemo(){commit();db={v:1,items:[]};save();renderAll();if(gpsPos)map.setView(gpsPos,17);toast('Rede de exemplo removida. Use Desfazer para trazer de volta')},
+  wipe(){if(armed!=='wipe'){armed='wipe';return renderPanel()}commit();db={v:1,items:[]};armed=null;save();renderAll();toast('Tudo apagado · use Desfazer se foi sem querer')},
+  expJson(){download('rede-ftth-'+stamp()+'.json',JSON.stringify(db,null,1),'application/json')},
+  expGeo(){download('rede-ftth-'+stamp()+'.geojson',JSON.stringify(toGeo()),'application/geo+json')},
+  expKml(){download('rede-ftth-'+stamp()+'.kml',toKml(),'application/vnd.google-earth.kml+xml')},
+  imp(){$('#fImp').click()}
+ })[a]?.();
+});
+$('#grab').addEventListener('click',()=>$('#panel').classList.toggle('min'));
+
+/* ---------- GPS ---------- */
+function withGps(cb){if(gpsPos)return cb(gpsPos);if(!navigator.geolocation)return toast('GPS indisponível neste aparelho');toast('Buscando posição…');
+ navigator.geolocation.getCurrentPosition(p=>{gpsPos=[p.coords.latitude,p.coords.longitude];cb(gpsPos)},()=>toast('Não foi possível obter o GPS. Verifique a permissão de localização.'),{enableHighAccuracy:true,timeout:15000})}
+$('#bGps').addEventListener('click',()=>{
+ if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;gGps.clearLayers();$('#bGps').classList.remove('on');return}
+ if(!navigator.geolocation)return toast('GPS indisponível neste aparelho');
+ $('#bGps').classList.add('on');let first=true;
+ gpsWatch=navigator.geolocation.watchPosition(p=>{gpsPos=[p.coords.latitude,p.coords.longitude];gGps.clearLayers();
+  L.circle(gpsPos,{radius:p.coords.accuracy,weight:1,color:'#1a73e8',fillOpacity:.08,interactive:false}).addTo(gGps);
+  L.marker(gpsPos,{interactive:false,icon:L.divIcon({className:'',html:'<div class="gps"></div>',iconSize:[16,16]})}).addTo(gGps);
+  if(first){map.setView(gpsPos,18);first=false;toast(`Precisão do GPS: ${Math.round(p.coords.accuracy)} m`)}},
+  ()=>{toast('Não foi possível obter o GPS. Verifique a permissão de localização.');$('#bGps').classList.remove('on');gpsWatch=null},{enableHighAccuracy:true});
+});
+$('#bUndo').addEventListener('click',()=>{if(draft&&draft.coords.length){draft.coords.pop();draft.ids.pop();drawDraft();renderHint();return}
+ if(!hist.length)return toast('Nada para desfazer');db=JSON.parse(hist.pop());if(sel&&!get(sel))sel=null;save();renderAll();toast('Desfeito')});
+$('#bFit').addEventListener('click',fit);
+function fit(){const b=L.latLngBounds([]);db.items.forEach(i=>T[i.type].g==='pt'?b.extend([i.lat,i.lng]):i.coords.forEach(c=>b.extend(c)));if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});else map.setView([-15.78,-47.93],4)}
+
+/* ---------- exportar / importar ---------- */
+const stamp=()=>new Date().toISOString().slice(0,10);
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Arquivo gerado: '+name)}
+function flat(i){const o={tipo:i.type,nome:i.name,obs:i.obs||''};for(const[k,v]of Object.entries(i.props))if(typeof v!=='object')o[k]=v;
+ if(i.from)o.de=get(i.from)?.name||'';if(i.to)o.para=get(i.to)?.name||'';if(T[i.type].g==='ln')o.comprimento_m=Math.round(lenOf(i.coords));return o}
+function toGeo(){return{type:'FeatureCollection',features:db.items.map(i=>({type:'Feature',properties:Object.assign(flat(i),{id:i.id,dados:i.props}),geometry:T[i.type].g==='pt'?{type:'Point',coordinates:[i.lng,i.lat]}:{type:'LineString',coordinates:i.coords.map(c=>[c[1],c[0]])}}))}}
+function toKml(){const x=s=>esc(s);const col=h=>{h=h.replace('#','');return 'ff'+h.slice(4,6)+h.slice(2,4)+h.slice(0,2)};
+ const styles=Object.entries(T).map(([k,t])=>`<Style id="${k}">${t.g==='pt'?`<IconStyle><color>${col(t.c)}</color><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle>`:`<LineStyle><color>${col(t.c)}</color><width>${k==='drop'?2:4}</width></LineStyle>`}</Style>`).join('');
+ const folders=ORDER.map(t=>{const l=db.items.filter(i=>i.type===t);if(!l.length)return'';return `<Folder><name>${x(T[t].full||T[t].l)}</name>${l.map(i=>`<Placemark><name>${x(i.name)}</name><styleUrl>#${t}</styleUrl><ExtendedData>${Object.entries(flat(i)).map(([k,v])=>`<Data name="${x(k)}"><value>${x(v)}</value></Data>`).join('')}</ExtendedData>${T[t].g==='pt'?`<Point><coordinates>${i.lng},${i.lat},0</coordinates></Point>`:`<LineString><tessellate>1</tessellate><coordinates>${i.coords.map(c=>c[1]+','+c[0]+',0').join(' ')}</coordinates></LineString>`}</Placemark>`).join('')}</Folder>`}).join('');
+ return `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Rede FTTH ${stamp()}</name>${styles}${folders}</Document></kml>`}
+function guess(name,g){const n=(name||'').toUpperCase();if(g==='ln')return /DROP|DR-/.test(n)?'drop':'cabo';
+ if(/CTO|NAP/.test(n))return'cto';if(/CEO|EMENDA|CX/.test(n))return'ceo';if(/POP|OLT/.test(n))return'pop';if(/CLI|CLIENTE/.test(n))return'cliente';return'derivacao'}
+function mk(type,name,geom,props){const it={id:uid(),type,name:name||nextName(type),obs:'',props:Object.assign(defaults(type),props||{})};
+ if(geom.pt){it.lat=geom.pt[0];it.lng=geom.pt[1]}else{it.coords=geom.ln;it.from=null;it.to=null}return it}
+function linkEnds(items){const pts=db.items.filter(i=>T[i.type].g==='pt');for(const l of items){if(T[l.type].g!=='ln')continue;
+ const near=c=>pts.find(p=>map.distance(c,[p.lat,p.lng])<3);const a=near(l.coords[0]),b=near(l.coords[l.coords.length-1]);if(a)l.from=a.id;if(b)l.to=b.id}}
+$('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const txt=await f.text();let add=[];
+  if(/\.kml$/i.test(f.name)||txt.trim().startsWith('<')){const d=new DOMParser().parseFromString(txt,'text/xml');
+   d.querySelectorAll('Placemark').forEach(pm=>{const name=pm.querySelector('name')?.textContent.trim();const pt=pm.querySelector('Point coordinates'),ls=pm.querySelector('LineString coordinates');
+    const parse=s=>s.trim().split(/\s+/).map(c=>{const[a,b]=c.split(',').map(Number);return[b,a]}).filter(c=>!isNaN(c[0]));
+    if(pt){const c=parse(pt.textContent)[0];if(c)add.push(mk(guess(name,'pt'),name,{pt:c}))}else if(ls){const c=parse(ls.textContent);if(c.length>1)add.push(mk(guess(name,'ln'),name,{ln:c}))}})}
+  else{const j=JSON.parse(txt);
+   if(Array.isArray(j.items)){const ids=new Set(db.items.map(i=>i.id));add=j.items.filter(i=>i&&T[i.type]&&!ids.has(i.id))}
+   else if(j.type==='FeatureCollection'){for(const ft of j.features||[]){const g=ft.geometry,pr=ft.properties||{};if(!g)continue;
+    const typ=T[pr.tipo]?pr.tipo:guess(pr.nome||pr.name,g.type==='Point'?'pt':'ln');
+    if(g.type==='Point')add.push(mk(typ,pr.nome||pr.name,{pt:[g.coordinates[1],g.coordinates[0]]},pr.dados));
+    else if(g.type==='LineString')add.push(mk(typ,pr.nome||pr.name,{ln:g.coordinates.map(c=>[c[1],c[0]])},pr.dados))}}
+   else throw new Error('formato')}
+  if(!add.length)return toast('Nenhum elemento encontrado no arquivo');
+  commit();if(db.demo){db.items=[];db.demo=false}db.items.push(...add);linkEnds(add);save();sel=null;renderAll();fit();toast(`${add.length} elementos importados de ${f.name}`)
+ }catch(err){toast('Não consegui ler este arquivo. Use .json, .geojson ou .kml')}
+});
+
+/* ---------- geral ---------- */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
+function renderAll(){if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(null);else if(sel){sel=null;renderAll()}}
+ if(e.key==='Enter'&&draft&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))finishLine()});
+fit();renderAll();
+if(window.innerWidth>760)$('#panel').classList.remove('min');
+if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
