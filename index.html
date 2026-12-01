@@ -108,6 +108,14 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 @media print{#app,#hint,#toast,.dbar button{display:none!important}#diag{position:static;display:block!important}#dBody{overflow:visible}#dBody svg{width:100%;height:auto}:root{--bg:#fff;--ink:#000;--soft:#f3f4f6;--line:#ccc;--mut:#444}}
 .tubes{display:flex;flex-wrap:wrap;gap:6px}
 .tube{display:inline-flex;align-items:center;gap:5px;font-size:13px;background:var(--soft);border-radius:6px;padding:3px 7px;white-space:nowrap}
+.tabs{display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:1}
+.tab{border:0;background:none;padding:8px 12px;border-bottom:3px solid transparent;font-weight:600;color:var(--mut);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.tab.on{color:var(--ink);border-color:var(--acc)}
+.item.act{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
+.pf{border-left:4px solid var(--c);background:var(--soft);border-radius:8px;padding:8px;margin-bottom:6px}
+.pfh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;margin-bottom:6px}
+.pfd{margin-left:auto;font-size:13px}
+.pfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 .link{border:0;background:none;padding:0;color:var(--acc);text-decoration:underline;font-weight:600}
 .demo{background:color-mix(in srgb,var(--sel) 18%,var(--bg));border:1px solid color-mix(in srgb,var(--sel) 50%,var(--line));border-radius:8px;padding:8px 10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
 #hint{position:absolute;z-index:800;left:50%;top:10px;transform:translateX(-50%);width:min(560px,calc(100% - 20px));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -138,6 +146,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
  #main{grid-template-columns:1fr}
  #panel{position:absolute;z-index:1001;left:0;right:0;bottom:0;height:62%;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);transition:transform .25s;padding-bottom:env(safe-area-inset-bottom,0px)}
  #panel.min{transform:translateY(calc(100% - 58px - env(safe-area-inset-bottom,0px)))}
+ .tabs{top:58px}
  #grab{display:flex;align-items:center;gap:10px;border:0;background:none;width:100%;padding:8px 16px 8px;min-height:58px;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
  #grab::before{content:"";position:absolute;left:50%;top:5px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line)}
  #grab b{font-size:15px}
@@ -425,23 +434,23 @@ function select(id,fly){sel=id;armed=null;renderAll();$('#panel').classList.remo
 /* ---------- painel ---------- */
 const linesAt=id=>db.items.filter(l=>isCab(l.type)&&(l.from===id||l.to===id));
 /* ---------- cálculo de sinal (GBIC -> fibra -> fusões -> splitters -> CTO -> drop) ---------- */
-let SIG={box:{},out:{},spl:{},port:{},cli:{}};
+let SIG={box:{},out:{},spl:{},port:{},cli:{},reach:{}};
 const resOf=l=>db.items.filter(r=>r.type==='reserva'&&r.props.cabo===l.id);
 const resM=l=>(+l.props.reserva||0)+resOf(l).reduce((a,r)=>a+(+r.props.metros||0),0);
 const lenM=l=>lenOf(l.coords)+resM(l);
 function calcSignal(){
- const S={box:{},out:{},spl:{},port:{},cli:{}},seen=new Set(),st=[];let n=0;
+ const S={box:{},out:{},spl:{},port:{},cli:{},reach:{}},seen=new Set(),st=[];let n=0;
  const keep=(o,k,v)=>{const w=o[k];if(!w||v.p>w.p+1e-6||(Math.abs(v.p-w.p)<=1e-6&&v.f<w.f))o[k]=v};
  for(const pop of db.items.filter(i=>i.type==='pop')){const P0=(+pop.props.gbic||0)-PW.conector;
-  for(const c of linesAt(pop.id))for(let f=1;f<=+c.props.fibras;f++)st.push({c,f,from:pop.id,P:P0,dist:0,fus:0,spl:0,sl:0,pop:pop.name,est:false,tr:{t:'pop',box:pop.id,P:P0,g:+pop.props.gbic||0}})}
+  for(const c of linesAt(pop.id))for(let f=1;f<=+c.props.fibras;f++)st.push({o:c.id+':'+f,c,f,from:pop.id,P:P0,dist:0,fus:0,spl:0,sl:0,pop:pop.name,est:false,tr:{t:'pop',box:pop.id,P:P0,g:+pop.props.gbic||0}})}
  const feedDrops=(B,P,s)=>{for(const d of linesAt(B.id).filter(l=>l.type==='drop'))st.push({...s,c:d,f:1,from:B.id,P})};
  while(st.length&&n++<200000){const s=st.pop(),c=s.c,key=c.id+':'+s.f+':'+s.from;if(seen.has(key))continue;seen.add(key);
   keep(S.out,key,{p:s.P});
   const bid=c.from===s.from?c.to:c.from,B=get(bid);if(!B)continue;
   const len=lenM(c),P=s.P-len/1000*PW.db_km,cur={...s,P,dist:s.dist+len,c:c.id,f:s.f,box:bid};
   const an={t:'arr',box:bid,c:c.id,f:s.f,P,len,Pin:s.P,prev:s.tr};s.tr=an;cur.tr=an;
-  if(B.type==='cliente'){keep(S.cli,bid,{...cur,p:P-PW.conector});continue}
-  keep(S.box,bid,{...cur,p:P});
+  if(B.type==='cliente'){keep(S.cli,bid,{...cur,p:P-PW.conector});if(s.o)(S.reach[s.o]=S.reach[s.o]||new Set()).add(bid);continue}
+  keep(S.box,bid,{...cur,p:P});if(s.o&&B.type!=='pop'){(S.reach[s.o]=S.reach[s.o]||new Set()).add(bid)}
   if(B.type==='pop')continue;
   const others=linesAt(bid).filter(l=>l!==c&&l.type==='cabo'&&s.f<=+l.props.fibras);
   if(B.type==='derivacao'){others.forEach(l=>st.push({...s,c:l,from:bid,P,dist:cur.dist}));continue}
@@ -540,20 +549,32 @@ function sigSec(it){const t=it.type;let h='<div class="sec"><h3>Sinal estimado</
  const m=parseFloat(String(it.props.medido||'').replace(',','.'));
  if(!isNaN(m)&&t!=='cliente')h+=`<p style="margin:6px 0 0">Medido: <b>${dbm(m)}</b> · diferença ${(m-r.p).toFixed(1).replace('.',',')} dB${Math.abs(m-r.p)>2?' <span style="color:#dc2626">(verifique fusões e curvas)</span>':''}</p>`;
  return h+'</div>'}
-function summary(){const c={};db.items.forEach(i=>c[i.type]=(c[i.type]||0)+1);
- const km=db.items.filter(i=>i.type==='cabo').reduce((s,i)=>s+lenM(i),0);
- let ports=0,used=0;db.items.filter(i=>i.type==='cto').forEach(i=>{ports+=+i.props.portas;used+=Object.values(i.props.ocup).filter(Boolean).length});
+/* ---------- POPs: cada elemento pertence ao POP da sua rede (ou ao mais próximo) ---------- */
+let OWN={},view='rede',popTab='dados';
+const pops=()=>db.items.filter(i=>i.type==='pop');
+const activePop=()=>{const a=get(db.activePop);return a&&a.type==='pop'?a:null};
+function calcOwn(){OWN={};const P=pops();if(!P.length)return;
+ const adj={};for(const l of db.items)if(T[l.type].g==='ln'&&(l.from||l.to)){[l.from,l.to].forEach(x=>{if(x){(adj[x]=adj[x]||[]).push(l)}})}
+ for(const pop of P){const q=[pop.id];OWN[pop.id]=pop.id;while(q.length){const id=q.shift();for(const l of adj[id]||[]){if(!OWN[l.id])OWN[l.id]=pop.id;for(const x of [l.from,l.to])if(x&&!OWN[x]){OWN[x]=pop.id;q.push(x)}}}}
+ const near=ll=>{let b=null,bd=1e18;for(const p of P){const d=map.distance(ll,[p.lat,p.lng]);if(d<bd){bd=d;b=p}}return b.id};
+ for(const i of db.items){if(OWN[i.id])continue;if(i.type==='reserva'&&OWN[i.props.cabo]){OWN[i.id]=OWN[i.props.cabo];continue}OWN[i.id]=near(T[i.type].g==='pt'?[i.lat,i.lng]:i.coords[0])}}
+const inScope=i=>{const a=activePop();return !a||OWN[i.id]===a.id};
+const scoped=()=>db.items.filter(inScope);
+function summary(){const c={},items=scoped();items.forEach(i=>c[i.type]=(c[i.type]||0)+1);
+ const km=items.filter(i=>i.type==='cabo').reduce((s,i)=>s+lenM(i),0);
+ let ports=0,used=0;items.filter(i=>i.type==='cto').forEach(i=>{ports+=+i.props.portas;used+=Object.values(i.props.ocup).filter(Boolean).length});
  return{c,km,ports,used}}
 function renderPanel(){
  const s=summary();
  $('#gS').textContent=`${s.c.cto||0} CTOs · ${fmtM(s.km)} de cabo`;
  const it=get(sel);$('#gT').textContent=it?it.name:'Rede';
- $('#pBody').innerHTML=it?detail(it):network(s);
+ $('#pBody').innerHTML=it?detail(it):(tabsTop()+(view==='pops'?popsView():network(s)));
 }
 let q='';
 function network(s){
- const list=db.items.filter(i=>!q||(i.name+' '+(i.props.codigo||'')+' '+(i.props.endereco||'')+' '+(i.obs||'')).toLowerCase().includes(q.toLowerCase()));
- return `<div class="sec"><h2>Resumo da rede</h2>
+ const list=scoped().filter(i=>!q||(i.name+' '+(i.props.codigo||'')+' '+(i.props.endereco||'')+' '+(i.obs||'')).toLowerCase().includes(q.toLowerCase()));
+ const ap=activePop();
+ return `<div class="sec"><h2>Resumo da rede</h2>${pops().length?`<p class="mut" style="margin:2px 0 0">${ap?`${esc(ap.name)}${ap.props.cidade?' · '+esc(ap.props.cidade)+(ap.props.uf?'/'+esc(ap.props.uf):''):''}`:'Todos os POPs'} · <button class="link" data-a="goPops">trocar</button></p>`:''}
  <div class="stats"><div class="stat"><b>${s.c.cto||0}</b><span>CTOs</span></div><div class="stat"><b>${s.c.ceo||0}</b><span>CEOs</span></div><div class="stat"><b>${s.c.cliente||0}</b><span>clientes</span></div><div class="stat"><b>${(s.km/1000).toFixed(1).replace('.',',')}</b><span>km de cabo</span></div></div>
  <p class="mut" style="margin:10px 0 0">Portas de CTO: ${s.used} usadas de ${s.ports}${s.ports?` (${Math.round(s.used/s.ports*100)}%)`:''}.</p>
  ${db.demo?`<div class="demo"><span>Mostrando uma rede de <b>exemplo</b>.</span><button class="btn sm" data-a="clearDemo">Começar do zero</button></div>`:''}</div>
@@ -572,15 +593,47 @@ function desc(i){const p=i.props;
  if(i.type==='pop')return p.olt||'';return ''}
 const fld=(k,label,v,type='text',opts)=>`<div class="f"><label for="f_${k}">${label}</label>${opts?`<select id="f_${k}" data-k="${k}">${opts.map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:type==='area'?`<textarea id="f_${k}" data-k="${k}" rows="2">${esc(v)}</textarea>`:`<input id="f_${k}" data-k="${k}" type="${type}" value="${esc(v)}" ${type==='number'?'inputmode="numeric" min="0"':''}>`}</div>`;
 const nm=id=>{const x=get(id);return x?`<button class="link" data-sel="${esc(id)}">${esc(x.name)}</button>`:'<span class="mut">solto</span>'};
+function tabsTop(){return `<div class="tabs"><button class="tab ${view==='rede'?'on':''}" data-a="vRede">Rede</button><button class="tab ${view==='pops'?'on':''}" data-a="goPops">POPs (${pops().length})</button></div>`}
+let geo={q:'',res:null,busy:false,err:''};
+function popsView(){const P=pops(),ap=activePop();
+ const byCity={};P.forEach(p=>{const k=(p.props.cidade||'Sem cidade')+(p.props.uf?'/'+p.props.uf:'');(byCity[k]=byCity[k]||[]).push(p)});
+ const cnt=(p,t)=>db.items.filter(i=>i.type===t&&OWN[i.id]===p.id).length;
+ return `<div class="sec"><h2>Nova cidade / POP</h2><p class="mut" style="margin:2px 0 10px">Pesquise a cidade onde vai fazer a rede e salve como POP.</p>
+ <form id="geoF" class="row"><input class="mini" id="geoQ" placeholder="Ex.: Valinhos SP" value="${esc(geo.q)}" style="font-size:16px;padding:9px 10px;flex:1"><button class="btn pri" type="submit">${geo.busy?'Buscando…':'Pesquisar'}</button></form>
+ ${geo.err?`<p style="color:#c2410c;margin:8px 0 0">${esc(geo.err)}</p>`:''}
+ ${geo.res?(geo.res.length?`<div class="tbl" style="margin-top:10px">${geo.res.map((r,k)=>`<div class="trow s" style="grid-template-columns:minmax(0,1fr) auto auto"><span><b>${esc(r.city)}</b>${r.uf?'/'+esc(r.uf):''}<br><span class="mut">${esc(r.label)}</span></span><button class="btn sm" data-a="geoSee" data-k="${k}">Ver</button><button class="btn sm pri" data-a="geoSave" data-k="${k}">Salvar como POP</button></div>`).join('')}</div>`:'<p class="mut">Nada encontrado.</p>'):''}</div>
+ <div class="sec"><h2>Meus POPs</h2>${P.length?`<button class="item ${!ap?'act':''}" data-a="popAll"><span class="nm">Todos os POPs</span><span class="ds">${db.items.filter(i=>i.type==='cto').length} CTOs</span></button>`+Object.entries(byCity).map(([city,l])=>`<div class="grp">${esc(city)}</div>`+l.map(p=>`<button class="item ${ap&&ap.id===p.id?'act':''}" data-a="popUse" data-id="${esc(p.id)}"><span class="mk mk-pop" style="width:18px;height:18px;font-size:9px;flex:none">P</span><span class="nm">${esc(p.name)}</span><span class="ds">${cnt(p,'cto')} CTOs · ${cnt(p,'cliente')} clientes${ap&&ap.id===p.id?' · ativo':''}</span></button>`).join('')).join(''):'<p class="mut" style="margin:0">Nenhum POP ainda. Pesquise uma cidade acima.</p>'}</div>`}
+async function geoSearch(qs){geo={q:qs,res:null,busy:true,err:''};renderPanel();
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=br&accept-language=pt-BR&q='+encodeURIComponent(qs));if(!r.ok)throw 0;const j=await r.json();
+  geo.res=j.map(x=>{const a=x.address||{};return{city:a.city||a.town||a.village||a.municipality||x.name||qs,uf:(a['ISO3166-2-lvl4']||'').replace('BR-',''),label:x.display_name,lat:+x.lat,lng:+x.lon,bb:x.boundingbox}})}
+ catch(e){geo.err='Não consegui pesquisar agora. Verifique a internet e tente de novo.'}geo.busy=false;renderPanel()}
+function popSave(r){commit();const same=pops().filter(p=>p.props.cidade===r.city).length;
+ const it={id:uid(),type:'pop',name:'POP '+r.city+(same?' '+(same+1):''),lat:+r.lat.toFixed(7),lng:+r.lng.toFixed(7),obs:'',props:Object.assign(defaults('pop'),{cidade:r.city,uf:r.uf})};
+ db.items.push(it);db.activePop=it.id;if(db.demo){db.demo=false}save();view='rede';select(it.id);map.setView([it.lat,it.lng],15);toast(`${it.name} salvo. Arraste o ícone para o local exato do POP.`)}
+function popUse(id){db.activePop=id;save();view='rede';sel=null;renderAll();fit()}
+function popFibras(it,c){const p=it.props,fm=p.fib||{},n=+c.props.fibras,fpt=+c.props.fpt||12;
+ const TIPOS=['PON','Link','PTP','Reserva','Livre'],TC={PON:'#16a34a',Link:'#2563eb',PTP:'#7c3aed',Reserva:'#64748b',Livre:'transparent'};
+ const tally={};for(let f=1;f<=n;f++){const t=(fm[c.id+':'+f]||{}).tipo||'Livre';tally[t]=(tally[t]||0)+1}
+ const dest=f=>{const r=SIG.reach[c.id+':'+f];if(!r||!r.size)return '';const b=[...r].map(get).filter(Boolean),ct=b.filter(x=>x.type==='cto'),cl=b.filter(x=>x.type==='cliente');
+  const l=ct.length?ct:b.filter(x=>x.type!=='cliente');return l.slice(0,3).map(x=>x.name).join(', ')+(l.length>3?` +${l.length-3}`:'')+(cl.length?` · ${cl.length} cliente${cl.length>1?'s':''}`:'')};
+ let h=`<div class="sec"><h3>${esc(c.name)} · ${n} FO <span class="mut">${c.from===it.id?'sai para':'vem de'} ${esc(get(c.from===it.id?c.to:c.from)?.name||'ponta solta')}</span></h3><div class="tubes">${TIPOS.filter(t=>tally[t]).map(t=>`<span class="tube"><i class="dot" style="background:${TC[t]}"></i>${t}: ${tally[t]}</span>`).join('')}</div></div><div class="sec" style="padding-top:6px">`;
+ for(let f=1;f<=n;f++){const k=c.id+':'+f,v=fm[k]||{},ff=fib(f,c),d=dest(f);
+  if((f-1)%fpt===0&&n>fpt)h+=`<div class="grp">${ff.th?`<i class="dot" style="background:${ff.th}"></i> `:''}${esc(ff.txt.split(' · ')[0])}</div>`;
+  h+=`<div class="pf" style="--c:${TC[v.tipo||'Livre']}"><div class="pfh">${dot(ff.hex)}<b>F${f}</b> <span class="mut">${esc(ff.txt)}</span><span class="pfd">${d?'→ '+esc(d):'<span class="mut">sem caminho adiante</span>'}</span></div>
+  <div class="pfg"><select class="mini" data-pf="${esc(k)}" data-pk="tipo">${TIPOS.map(t=>`<option ${t===(v.tipo||'Livre')?'selected':''}>${t}</option>`).join('')}</select><input class="mini" data-pf="${esc(k)}" data-pk="ramal" list="ramais" placeholder="Ramal" value="${esc(v.ramal??(v.tipo&&v.tipo!=='Livre'?c.props.ramal||'':''))}"><input class="mini" data-pf="${esc(k)}" data-pk="pon" placeholder="${v.tipo==='PON'?'Porta PON (ex.: 0/1/3)':'Equip./porta'}" value="${esc(v.pon||'')}"><input class="mini" data-pf="${esc(k)}" data-pk="dest" placeholder="Para onde vai (ex.: POP Valinhos)" value="${esc(v.dest||'')}"></div></div>`}
+ return h+`<datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`}
 function detail(it){
  const p=it.props,t=it.type;let h=`<div class="sec"><div class="row"><button class="btn sm" data-a="back">‹ Rede</button><span class="mut" style="margin-left:auto">${T[t].full||T[t].l}</span></div><h2 style="margin-top:10px">${esc(it.name)}</h2>`;
  if(T[t].g==='pt')h+=`<p class="mut" style="margin:0">${it.lat.toFixed(6)}, ${it.lng.toFixed(6)} · arraste o ícone para mover</p>`;
+ if(t==='pop'){const cs=linesAt(it.id).filter(l=>l.type==='cabo');if(popTab!=='dados'&&!cs.some(c=>c.id===popTab))popTab='dados';
+  h+=`</div><div class="tabs sc"><button class="tab ${popTab==='dados'?'on':''}" data-a="pTab" data-k="dados">Dados</button>${cs.map(c=>`<button class="tab ${popTab===c.id?'on':''}" data-a="pTab" data-k="${esc(c.id)}"><i class="dot" style="background:${capColor(c.props.fibras)}"></i> ${esc(c.name)} · ${c.props.fibras} FO</button>`).join('')}</div>`;
+  if(popTab!=='dados')return h+popFibras(it,get(popTab));h+='<div>'}
  h+=`</div>`+traceSec()+`<div class="sec">`+fld('name','Nome / identificação',it.name);
  const ram=()=>`<div class="f"><label for="f_ramal">Ramal</label><input id="f_ramal" data-k="p.ramal" list="ramais" value="${esc(p.ramal)}" placeholder="Ex.: Centro"><datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`;
  const med=()=>fld('p.medido','Potência medida (dBm, opcional)',p.medido,'text');
  if(t==='cto')h+=`<div class="grid2">${fld('p.portas','Portas',p.portas,'',[4,8,16,24])}${fld('p.status','Situação',p.status,'',['Projetada','Ativa','Lotada','Com defeito'])}${ram()}${med()}${p.fusoes.length?'':fld('p.fibraSpl','Fibra que alimenta o splitter',p.fibraSpl,'',Array.from({length:Math.max(12,...linesAt(it.id).filter(l=>l.type==='cabo').map(l=>+l.props.fibras))},(_,i)=>i+1))}</div>`+fld('p.endereco','Endereço / poste',p.endereco);
  if(t==='ceo')h+=fld('p.funcao','Função da CEO',p.funcao,'',['Emenda de rompimento','Derivação (sangria)','Emenda de passagem','Atendimento (splitter)'])+`<div class="grid2">${ram()}${fld('p.modelo','Modelo',p.modelo)}${fld('p.capacidade','Capacidade (fusões)',p.capacidade,'number')}${med()}</div><p class="mut" style="margin:0 0 10px">Splitter dentro: <b>${p.splitters.length?p.splitters.map(x=>x.ratio).join(', '):'não'}</b>. Cabos: ${linesAt(it.id).filter(l=>l.to===it.id).length} chegando, ${linesAt(it.id).filter(l=>l.from===it.id).length} saindo.</p>`;
- if(t==='pop')h+=`<div class="grid2">${fld('p.olt','OLT',p.olt)}${fld('p.pons','Portas PON',p.pons,'number')}${fld('p.gbic','Potência do GBIC/SFP (dBm)',p.gbic,'text')}</div><p class="mut" style="margin:0 0 10px">GPON classe B+ sai com +1,5 a +5 dBm; classe C+ com +3 a +7 dBm.</p>`;
+ if(t==='pop')h+=`<div class="grid2">${fld('p.cidade','Cidade',p.cidade||'')}${fld('p.uf','UF',p.uf||'')}${fld('p.olt','OLT',p.olt)}${fld('p.pons','Portas PON',p.pons,'number')}${fld('p.gbic','Potência do GBIC/SFP (dBm)',p.gbic,'text')}</div><p class="mut" style="margin:0 0 10px">GPON classe B+ sai com +1,5 a +5 dBm; classe C+ com +3 a +7 dBm.</p>`;
  if(t==='reserva'){const c=get(p.cabo);h+=`<div class="grid2">${fld('p.metros','Metros de reserva',p.metros,'number')}<div class="f"><label for="f_cabo">Cabo</label><select id="f_cabo" data-k="p.cabo"><option value="">—</option>${db.items.filter(i=>i.type==='cabo').map(l=>`<option value="${esc(l.id)}" ${l.id===p.cabo?'selected':''}>${esc(l.name)} (${l.props.fibras} FO)</option>`).join('')}</select></div></div>${fld('p.local','Poste / local',p.local)}<p class="mut" style="margin:0 0 10px">${c?`Somada no comprimento do ${esc(c.name)} e no cálculo de sinal.`:'Escolha o cabo para somar a reserva.'}</p>`}
  if(t==='semposte')h+=fld('p.motivo','O que tem neste trecho',p.motivo,'',['Sem poste','Poste sem espaço','Travessia proibida','Árvore / obstáculo','Rede subterrânea'])+`<dl class="kv"><dt>Comprimento</dt><dd>${fmtM(lenOf(it.coords))}</dd></dl>`;
  if(t==='cliente')h+=`<div class="grid2">${fld('p.codigo','Código / contrato',p.codigo)}${fld('p.status','Situação',p.status,'',['Ativo','Suspenso','Cancelado','Instalação'])}</div>${fld('p.endereco','Endereço',p.endereco)}<div class="grid2">${fld('p.plano','Plano',p.plano)}${fld('p.onu','ONU (serial)',p.onu)}</div>`;
@@ -634,13 +687,21 @@ pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;com
  if(d.sp)it.props.splitters[+d.sp][d.sk]=el.value;
  if(d.fu){const x=it.props.fusoes[+d.fu][d.fe];if(d.fk==='c'){x.c=el.value;x.f=el.value.startsWith('spl:')?0:1}else x.f=+el.value}
  if(d.port){if(el.value)it.props.ocup[d.port]=el.value;else delete it.props.ocup[d.port]}
- save();renderMap();calcSignal();if(d.sp||d.fu||d.port||['p.portas','p.fibraSpl','p.fibras','p.fpt','p.tubos','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
+ if(d.pf){const fm=it.props.fib=it.props.fib||{};const v=fm[d.pf]=fm[d.pf]||{};v[d.pk]=el.value;if(d.pk==='tipo'&&!v.ramal&&el.value!=='Livre'){const c=get(d.pf.split(':')[0]);if(c&&c.props.ramal)v.ramal=c.props.ramal}}
+ save();renderMap();calcSignal();if(d.pk==='tipo'||d.sp||d.fu||d.port||['p.portas','p.fibraSpl','p.fibras','p.fpt','p.tubos','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
 });
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
  const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!pb.contains(e.target))return;const it=get(sel);
  if(a!=='del'&&a!=='wipe')armed=null;
  ({back(){sel=null;renderAll()},
+  vRede(){view='rede';renderPanel()},
+  goPops(){view='pops';sel=null;renderAll()},
+  popAll(){db.activePop=null;save();view='rede';renderAll();fit()},
+  popUse(){popUse(e.target.closest('[data-id]').dataset.id)},
+  geoSee(){const r=geo.res[+e.target.dataset.k];if(r.bb)map.fitBounds([[+r.bb[0],+r.bb[2]],[+r.bb[1],+r.bb[3]]]);else map.setView([r.lat,r.lng],14);$('#panel').classList.add('min')},
+  geoSave(){popSave(geo.res[+e.target.dataset.k])},
+  pTab(){popTab=e.target.closest('[data-k]').dataset.k;renderPanel()},
   zoom(){select(sel,true)},
   diag(){openDiag(it)},
   trace(){startTrace(it)},
@@ -662,6 +723,7 @@ document.addEventListener('click',e=>{
  })[a]?.();
 });
 document.addEventListener('click',e=>{const b=e.target.closest('.psel');if(b){map.closePopup();select(b.dataset.id,true)}});
+pb.addEventListener('submit',e=>{if(e.target.id==='geoF'){e.preventDefault();const v=$('#geoQ').value.trim();if(v)geoSearch(v)}});
 $('#grab').addEventListener('click',()=>$('#panel').classList.toggle('min'));
 
 /* ---------- GPS ---------- */
@@ -692,7 +754,7 @@ function applyTheme(){const r=document.documentElement;if(theme==='auto')r.remov
  document.querySelector('meta[name=theme-color]').content=dark?'#0a2a55':'#0b4fa8';if(typeof renderMap==='function'&&db){renderMap();try{leg.remove();leg.addTo(map)}catch(e){}}}
 $('#bTheme').addEventListener('click',()=>{theme=TH[(TH.indexOf(theme)+1)%3];try{localStorage.setItem('ftth-tema',theme)}catch(e){}applyTheme();toast('Tema: '+THL[theme])});
 mq.addEventListener?.('change',applyTheme);applyTheme();
-function fit(){const b=L.latLngBounds([]);db.items.forEach(i=>T[i.type].g==='pt'?b.extend([i.lat,i.lng]):i.coords.forEach(c=>b.extend(c)));if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});else map.setView([-15.78,-47.93],4)}
+function fit(){const b=L.latLngBounds([]);scoped().forEach(i=>T[i.type].g==='pt'?b.extend([i.lat,i.lng]):i.coords.forEach(c=>b.extend(c)));if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});else map.setView([-15.78,-47.93],4)}
 
 /* ---------- exportar / importar ---------- */
 const stamp=()=>new Date().toISOString().slice(0,10);
@@ -730,7 +792,7 @@ $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
 
 /* ---------- geral ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
-function renderAll(){calcSignal();calcShared();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
+function renderAll(){calcSignal();calcOwn();calcShared();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(null);else if(sel){sel=null;renderAll()}}
  if(e.key==='Enter'&&draft&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))finishLine()});
 fit();renderAll();
