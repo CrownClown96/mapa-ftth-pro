@@ -160,6 +160,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .mk-derivacao i{transform:rotate(-45deg);font-style:normal}
 .mk-cliente{background:#2563eb;border-radius:50%;width:16px;height:16px;font-size:0}
 .sel .mk{outline:3px solid var(--sel);outline-offset:2px}
+.item.on{background:rgba(11,79,168,.10)}
 .vx{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--sel)}
 .vx.gh{position:relative;width:12px;height:12px;margin:5px;opacity:.55;border-width:2px;background:var(--sel)}
 .vx.gh::after{content:'';position:absolute;inset:-9px}
@@ -292,6 +293,9 @@ function seed(){
 }
 db=load()||seed();
 for(const i of db.items){if(T[i.type])i.props=Object.assign(defaults(i.type),i.props||{})}
+/* cabo dividido por caixa continua sendo o mesmo cabo: tira o /1, /2 dos trechos */
+{const g={};db.items.filter(i=>i.type==='cabo').forEach(c=>{const b=String(c.name).replace(/\/\d+$/,'');(g[b]=g[b]||[]).push(c)});
+ for(const [b,l] of Object.entries(g))if(l.length>1&&l.some(c=>c.name!==b))l.forEach(c=>c.name=b)}
 
 /* ---------- mapa ---------- */
 const map=L.map('map',{zoomControl:false,attributionControl:true});
@@ -493,14 +497,13 @@ function placeOn(t,n){pending=null;const c=n.c,q=[+n.ll.lat.toFixed(7),+n.ll.lng
  commit();const box={id:uid(),type:t,name:nextName(t),lat:q[0],lng:q[1],obs:'',props:defaults(t)};
  if(t==='ceo')box.props.funcao='Derivação (sangria)';
  if(t==='cto'){const base0=c.name.replace(/\/\d+$/,''),used=db.items.filter(i=>i.type==='cto'&&linesAt(i.id).some(l=>l.name.replace(/\/\d+$/,'')===base0)).map(i=>+i.props.fibraSpl||1);box.props.fibraSpl=Math.min(+c.props.fibras,used.length?Math.max(...used)+1:1)}
- const base=c.name.replace(/\/\d+$/,'');let k=2;while(db.items.some(i=>i.name===base+'/'+k))k++;
- const nb={id:uid(),type:'cabo',name:base+'/'+k,from:box.id,to:c.to,obs:c.obs,coords:[q,...c.coords.slice(n.i)],props:JSON.parse(JSON.stringify(c.props))};
+ const base=c.name;
+ const nb={id:uid(),type:'cabo',name:c.name,from:box.id,to:c.to,obs:c.obs,coords:[q,...c.coords.slice(n.i)],props:JSON.parse(JSON.stringify(c.props))};
  nb.props.reserva=0;
- if(!/\/\d+$/.test(c.name)&&!db.items.some(i=>i.name===base+'/1'))c.name=base+'/1';
  const oldTo=c.to;c.coords=[...c.coords.slice(0,n.i),q];c.to=box.id;
  const tb=get(oldTo);if(tb&&tb.props.fusoes)for(const x of tb.props.fusoes)for(const e of [x.a,x.b])if(e.c===c.id)e.c=nb.id;
  for(const r of db.items.filter(r=>r.type==='reserva'&&r.props.cabo===c.id)){const pa=nearOn(c,r),pb=nearOn(nb,r);if(pb<pa)r.props.cabo=nb.id}
- db.items.push(box,nb);save();setMode(null);select(box.id);toast(`${box.name} vinculada ao ${base}: ${c.name} chega e ${nb.name} sai${t==='cto'?` · splitter na fibra ${box.props.fibraSpl}`:''}`);return box}
+ db.items.push(box,nb);save();setMode(null);select(box.id);toast(`${box.name} colocada no ${base}. Continua o mesmo cabo, agora passando pela caixa${t==='cto'?` · splitter na fibra ${box.props.fibraSpl}`:''}`);return box}
 function nearOn(c,r){const p=map.latLngToLayerPoint([r.lat,r.lng]),pts=c.coords.map(x=>map.latLngToLayerPoint(x));let d=1e9;for(let i=1;i<pts.length;i++)d=Math.min(d,L.LineUtil.pointToSegmentDistance(p,pts[i-1],pts[i]));return d}
 map.on('click',e=>{
  if(pending||join)return;
@@ -603,9 +606,14 @@ function cfSec(c){const n=+c.props.fibras,fpt=+c.props.fpt||12;let free=0,rows='
  for(let f=1;f<=n;f++){const st=cfStatus(c,f),ff=fib(f,c);if(!st.occ)free++;
   if((f-1)%fpt===0&&n>fpt)rows+=`<div class="grp">${ff.th?`<i class="dot" style="background:${ff.th}"></i> `:''}${esc(ff.txt.split(' · ')[0])}</div>`;
   rows+=`<button class="item cf" data-a="cfMap" data-k="${f}">${dot(ff.hex)}<span class="nm">F${f}</span><span class="mut" style="font-size:13px">${esc(ff.txt.split(' · ').pop())}</span><span class="chip ${st.occ?'oc':'fr'}">${st.occ?(st.tipo||'Ocupada'):'Livre'}</span><span class="ds">${st.occ?esc(st.dest?'→ '+st.dest:''):''}</span></button>`}
- return `<div class="sec"><h3>Fibras deste cabo <span class="mut">${free} livre${free===1?'':'s'} de ${n}</span></h3><p class="mut" style="margin:0 0 6px">Toque numa fibra para ver no mapa onde ela está ocupada e a partir de onde fica livre.</p>${fibView&&fibView.c===c.id?fibViewText():''}${rows}</div>`}
+ return `<div class="sec"><h3>${multi(c)?'Fibras no trecho '+esc(trecho(c)):'Fibras deste cabo'} <span class="mut">${free} livre${free===1?'':'s'} de ${n}</span></h3><p class="mut" style="margin:0 0 6px">Toque numa fibra para ver no mapa onde ela está ocupada e a partir de onde fica livre.</p>${fibView&&fibView.c===c.id?fibViewText():''}${rows}</div>`}
 let fibView=null;const gFib=L.layerGroup();
-function lancesOf(c){const b=baseName(c.name);return db.items.filter(i=>i.type==='cabo'&&baseName(i.name)===b)}
+function lancesOf(c){const b=baseName(c.name);const all=db.items.filter(i=>i.type==='cabo'&&baseName(i.name)===b);
+ /* em ordem: do começo do cabo até o fim */
+ const out=[];for(const st of all.filter(l=>!cfPrev(l))){let x=st,g=0;while(x&&g++<300&&!out.includes(x)){out.push(x);x=cfNext(x,get(x.to))}}
+ all.forEach(l=>{if(!out.includes(l))out.push(l)});return out}
+const trecho=l=>`${get(l.from)?.name||'ponta'} → ${get(l.to)?.name||'ponta'}`;
+const multi=l=>l.type==='cabo'&&db.items.some(i=>i!==l&&i.type==='cabo'&&i.name===l.name);
 function showFib(c,f){fibView={c:c.id,f,list:lancesOf(c).map(l=>({l,st:cfStatus(l,f)}))};drawFib();renderPanel();
  const b=L.latLngBounds([]);fibView.list.forEach(x=>x.l.coords.forEach(p=>b.extend(p)));if(b.isValid())map.fitBounds(b,{padding:[50,50],paddingBottomRight:[50,50+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18})}
 function drawFib(){gFib.clearLayers();if(!fibView)return gFib.remove();gFib.addTo(map);const occIds=new Set(fibView.list.filter(x=>x.st.occ).map(x=>x.l.id));
@@ -613,9 +621,9 @@ function drawFib(){gFib.clearLayers();if(!fibView)return gFib.remove();gFib.addT
  for(const {l,st} of fibView.list){if(st.occ)continue;const prev=fibView.list.find(x=>x.st.occ&&x.l.to&&x.l.to===l.from);const at=prev?get(l.from):null;
   if(at)L.marker([at.lat,at.lng],{interactive:false,icon:L.divIcon({className:'',html:'<div class="flag">livre a partir daqui</div>',iconSize:[0,0]})}).addTo(gFib)}}
 function fibViewText(){const v=fibView,c=get(v.c),f=v.f,ff=fib(f,c);
- const parts=v.list.map(({l,st})=>`<li><b>${esc(l.name)}</b> <span class="mut">(${esc(get(l.from)?.name||'ponta')} → ${esc(get(l.to)?.name||'ponta')})</span>: ${st.occ?`<span style="color:#dc2626">ocupada</span>${st.dest?' → '+esc(st.dest):''}`:'<span style="color:#16a34a">livre</span>'}</li>`).join('');
+ const parts=v.list.map(({l,st})=>`<li>Trecho <b>${esc(trecho(l))}</b>: ${st.occ?`<span style="color:#dc2626">ocupada</span>${st.dest?' → '+esc(st.dest):''}`:'<span style="color:#16a34a">livre</span>'}</li>`).join('');
  const firstFree=v.list.find(({l,st})=>!st.occ&&v.list.some(x=>x.st.occ&&x.l.to===l.from));
- return `<div class="fv"><div class="row">${dot(ff.hex)}<b>F${f} ${esc(ff.txt)}</b><button class="btn sm" data-a="cfClose" style="margin-left:auto">Fechar</button></div>${firstFree?`<p style="margin:6px 0">Livre a partir de <b>${esc(get(firstFree.l.from)?.name||'')}</b> (${esc(firstFree.l.name)}).</p>`:''}<ul style="margin:4px 0 0;padding-left:18px">${parts}</ul></div>`}
+ return `<div class="fv"><div class="row">${dot(ff.hex)}<b>F${f} ${esc(ff.txt)}</b><button class="btn sm" data-a="cfClose" style="margin-left:auto">Fechar</button></div>${firstFree?`<p style="margin:6px 0">Ocupada até <b>${esc(get(firstFree.l.from)?.name||'')}</b> e livre a partir dela.</p>`:''}<ul style="margin:4px 0 0;padding-left:18px">${parts}</ul></div>`}
 let trace=null;const gTrace=L.layerGroup();
 function recOf(it){return it.type==='cto'?(SIG.port[it.id]||SIG.box[it.id]):it.type==='cliente'?SIG.cli[it.id]:SIG.box[it.id]}
 function traceSteps(r){const a=[];for(let n=r.tr;n;n=n.prev)a.unshift(n);return a}
@@ -723,7 +731,7 @@ function network(s){
  <p class="mut" style="margin:10px 0 0">Portas de CTO: ${s.used} usadas de ${s.ports}${s.ports?` (${Math.round(s.used/s.ports*100)}%)`:''}.</p>${(()=>{const l=scoped().filter(i=>i.type==='cto'),full=l.filter(i=>occ(i).r>=1),hi=l.filter(i=>occ(i).r>=.75&&occ(i).r<1);return full.length||hi.length?`<p style="margin:6px 0 0;font-size:14px">${full.length?`<span style="color:#dc2626">● ${full.length} lotada${full.length>1?'s':''}:</span> ${full.map(i=>`<button class="link" data-sel="${esc(i.id)}">${esc(i.name)}</button>`).join(', ')} `:''}${hi.length?`<span style="color:#d97706">● ${hi.length} quase cheia${hi.length>1?'s':''}:</span> ${hi.map(i=>`<button class="link" data-sel="${esc(i.id)}">${esc(i.name)}</button>`).join(', ')}`:''}</p>`:''})()}${ponAlerts()}
  ${db.demo?`<div class="demo"><span>Mostrando uma rede de <b>exemplo</b>.</span><button class="btn sm" data-a="clearDemo">Começar do zero</button></div>`:''}</div>
  <div class="sec"><input class="mini" id="q" placeholder="Buscar por nome, código ou endereço" value="${esc(q)}" style="font-size:16px;padding:9px 10px">
- ${ORDER.map(t=>{const l=list.filter(i=>i.type===t);if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
+ ${ORDER.map(t=>{let l=list.filter(i=>i.type===t);if(t==='cabo'){const seen=new Set();l=l.filter(c=>{if(seen.has(c.name))return false;seen.add(c.name);return true}).map(c=>multi(c)?lancesOf(c)[0]:c)}if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
  <div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
@@ -732,6 +740,7 @@ function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
  if(i.type==='ceo')return `${p.funcao.split(' ')[0]} · ${p.fusoes.length} fusões`;
  if(i.type==='semposte')return `${p.motivo} · ${fmtM(lenOf(i.coords))}`;
+ if(multi(i)){const ls=lancesOf(i);return `${p.fibras} FO · ${fmtM(ls.reduce((a,l)=>a+lenOf(l.coords),0))} · passa por ${ls.length-1} caixa${ls.length>2?'s':''}`}
  if(T[i.type].g==='ln')return `${p.fibras} FO · ${fmtM(lenOf(i.coords))}`;
  if(i.type==='cliente')return p.codigo?'#'+p.codigo:'';
  if(i.type==='pop')return p.olt||'';return ''}
@@ -842,6 +851,7 @@ function detail(it){
   h+=t==='cabo'?`<div class="grid2">${fld('p.fibras','Fibras (FO)',p.fibras,'',[2,4,6,12,24,36,48,72,96,144])}${fld('p.modelo','Cabo (vão)',p.modelo,'',['ASU 80','ASU 120','AS 200','Drop / outro'])}${fld('p.fpt','Fibras por tubo',p.fpt,'',[12,6])}${fld('p.tubos','Cor dos tubos',p.tubos,'',['Coloridos','Sem cor'])}${fld('p.tipo','Uso',p.tipo,'',['Tronco','Distribuição','Atendimento'])}${ram()}${fld('p.lancamento','Lançamento',p.lancamento,'',['Aéreo','Subterrâneo','Espinado'])}${fld('p.reserva','Reserva sem ponto no mapa (m)',p.reserva,'number')}</div>`
    :`<div class="grid2">${fld('p.tipo','Tipo',p.tipo,'',['Drop flat','Drop circular','Drop compacto'])}${fld('p.reserva','Reserva (m)',p.reserva,'number')}</div>`;
   if(t==='cabo'){const fpt=+p.fpt||12,tn=Math.ceil(+p.fibras/fpt);h+=`<div class="f"><label>Tubos (${tn} × ${fpt} fibras)</label><div class="tubes">${Array.from({length:tn},(_,k)=>{const a=k*fpt+1,b=Math.min(+p.fibras,(k+1)*fpt);return `<span class="tube"><i class="dot" style="background:${p.tubos==='Sem cor'?'transparent':ABNT_HEX[k%12]}"></i>${p.tubos==='Sem cor'?'Tubo '+(k+1):'T'+(k+1)+' '+ABNT[k%12]+(k>=12?' listrado':'')} <span class="mut">F${a}–${b}</span></span>`}).join('')}</div><label style="margin-top:6px">Fibras dentro de cada tubo</label><div class="tubes">${Array.from({length:Math.min(fpt,+p.fibras)},(_,i)=>`<span class="tube">${dot(ABNT_HEX[i])}${i+1} ${ABNT[i]}</span>`).join('')}</div></div>`}
+  if(multi(it)){const ls=lancesOf(it);h+=`<div class="f"><label>Este cabo passa por ${ls.length-1} caixa${ls.length>2?'s':''} · total ${fmtM(ls.reduce((a,l)=>a+lenM(l),0))} com reserva</label>${ls.map(l=>`<button class="item ${l===it?'on':''}" data-sel="${esc(l.id)}"><span class="nm">Trecho ${esc(trecho(l))}</span><span class="ds">${fmtM(lenM(l))}${l===it?' · você está aqui':''}</span></button>`).join('')}<p class="mut" style="margin:4px 0 0">É o mesmo cabo e a mesma numeração de fibras. Nome, fibras e tubos alterados aqui valem para todos os trechos.</p></div>`}
   h+=`<p class="mut" style="margin:0 0 10px">Arraste os pontos brancos no mapa para ajustar o traçado.</p>`;
  }
  const extra=t==='cabo'?cfSec(it):'';
@@ -859,7 +869,7 @@ function detail(it){
 function splitSec(it){const sp=it.props.splitters;
  return `<div class="sec"><h3>Splitters <button class="btn sm" data-a="addSpl">+ Splitter</button></h3><div class="tbl">${sp.map((s,k)=>`<div class="trow s"><select class="mini" data-sp="${k}" data-sk="ratio">${Object.keys(SPL).map(r=>`<option ${r===s.ratio?'selected':''}>${r}</option>`).join('')}</select><select class="mini" data-sp="${k}" data-sk="nivel">${['Primário','Secundário'].map(r=>`<option ${r===s.nivel?'selected':''}>${r}</option>`).join('')}</select><button class="x" data-a="rmSpl" data-k="${k}" aria-label="Remover">×</button><span class="mut" style="grid-column:1/-1">S${k+1} · perda típica ${SPL[s.ratio].toString().replace('.',',')} dB</span></div>`).join('')||'<p class="mut" style="margin:0">Nenhum splitter.</p>'}</div></div>`}
 function endOpts(it,v){const ls=linesAt(it.id),others=db.items.filter(l=>isCab(l.type)&&!ls.includes(l));
- return `<option value="">—</option>`+it.props.splitters.map((s,k)=>`<option value="spl:${k}" ${v==='spl:'+k?'selected':''}>S${k+1} ${s.ratio}</option>`).join('')+ls.concat(others).map(l=>`<option value="${esc(l.id)}" ${v===l.id?'selected':''}>${esc(l.name)} (${l.props.fibras} FO)</option>`).join('')}
+ return `<option value="">—</option>`+it.props.splitters.map((s,k)=>`<option value="spl:${k}" ${v==='spl:'+k?'selected':''}>S${k+1} ${s.ratio}</option>`).join('')+ls.concat(others).map(l=>`<option value="${esc(l.id)}" ${v===l.id?'selected':''}>${esc(l.name)} (${l.props.fibras} FO)${multi(l)?(l.to===it.id?' chegando':l.from===it.id?' saindo':' · '+esc(trecho(l))):''}</option>`).join('')}
 function fibOpts(it,c,v){
  if(!c)return '<option value="0">—</option>';
  if(c.startsWith('spl:')){const s=it.props.splitters[+c.slice(4)];const n=s?+s.ratio.split(':')[1]:0;return `<option value="0" ${!+v?'selected':''}>Entrada</option>`+Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>Saída ${i+1}</option>`).join('')}
@@ -874,7 +884,7 @@ function fusSec(it){const fu=it.props.fusoes;
 function passTxt(it){let h='';for(const c of linesAt(it.id).filter(l=>l.type==='cabo'&&l.to===it.id)){const nx=cfNext(c,it);if(!nx)continue;const u=[],k=[];
  for(let f=1;f<=+c.props.fibras;f++){const r=cfFate(c,f);if(r.use)u.push(f);else if(r.next&&r.sangria)k.push(f)}
  const nm=f=>`${dot(fib(f,c).hex)}F${f} ${esc(fib(f,c).txt.split(' · ').pop())}`;
- h+=`<p class="pass"><b>${esc(baseName(c.name))}</b> (${esc(c.name)} → ${esc(nx.name)}): ${u.length?`usada${u.length>1?'s':''} aqui ${u.map(nm).join(', ')}, <span style="color:#16a34a">livre${u.length>1?'s':''} a partir desta caixa</span>`:'nenhuma fibra usada aqui'}. ${k.length} sangrada${k.length===1?'':'s'} (passa${k.length===1?'':'m'} direto).</p>`}
+ h+=`<p class="pass"><b>${esc(c.name)}</b> (passa por esta caixa): ${u.length?`usada${u.length>1?'s':''} aqui ${u.map(nm).join(', ')}, <span style="color:#16a34a">livre${u.length>1?'s':''} a partir desta caixa</span>`:'nenhuma fibra usada aqui'}. ${k.length} sangrada${k.length===1?'':'s'} (passa${k.length===1?'':'m'} direto).</p>`}
  return h}
 function portSec(it){const p=it.props;const cl=db.items.filter(c=>c.type==='cliente');
  const near=cl.filter(c=>linesAt(it.id).some(l=>l.to===c.id||l.from===c.id)).map(c=>c.id);
@@ -888,9 +898,11 @@ function portSec(it){const p=it.props;const cl=db.items.filter(c=>c.type==='clie
 const pb=$('#pBody');
 pb.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;const pos=e.target.selectionStart;renderPanel();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}});
 pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;if(el.dataset.fotoAdd){addFotos([...el.files]);el.value='';return}if(el.dataset.fl){it.props.fotos[+el.dataset.fl].leg=el.value;save();return}commit();const d=el.dataset;
+ const sib=it.type==='cabo'?lancesOf(it).filter(l=>l!==it):[];
  if(d.k){let v=el.value;if(el.type==='number'||['p.portas','p.fibras','p.fibraSpl','p.fpt','p.limite'].includes(d.k))v=+v||0;if(d.k==='p.gbic')v=parseFloat(v.replace(',','.'))||0;
   if(d.k.startsWith('p.'))it.props[d.k.slice(2)]=v;else it[d.k]=v;
-  if(d.k==='name')$('#gT').textContent=v;}
+  if(d.k==='name')$('#gT').textContent=v;
+  if(sib.length&&(d.k==='name'||['p.fibras','p.fpt','p.tubos','p.modelo','p.tipo','p.ramal','p.lancamento'].includes(d.k)))sib.forEach(l=>{if(d.k==='name')l.name=v;else l.props[d.k.slice(2)]=it.props[d.k.slice(2)]});}
  if(d.sp)it.props.splitters[+d.sp][d.sk]=el.value;
  if(d.fu){const x=it.props.fusoes[+d.fu][d.fe];if(d.fk==='c'){x.c=el.value;x.f=el.value.startsWith('spl:')?0:1}else x.f=+el.value}
  if(d.port){if(el.value)it.props.ocup[d.port]=el.value;else delete it.props.ocup[d.port]}
