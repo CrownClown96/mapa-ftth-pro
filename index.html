@@ -427,7 +427,7 @@ function snap(ll){const p=map.latLngToContainerPoint(ll);let best=null,bd=24;
  for(const it of db.items){if(T[it.type].g!=='pt'||it.type==='reserva')continue;const d=p.distanceTo(map.latLngToContainerPoint([it.lat,it.lng]));if(d<bd){bd=d;best=it}}return best}
 /* ---------- interligar a ponta de um cabo em outro cabo ---------- */
 function joinCand(A,end,ll){if(!A||A.type!=='cabo'||A[end])return null;
- const n=nearCables(ll,22).find(x=>x.c.id!==A.id);if(!n)return null;const B=n.c,p=map.latLngToLayerPoint(n.ll);
+ const n=nearCables(ll,22).find(x=>x.c.name!==A.name);if(!n)return null;const B=n.c,p=map.latLngToLayerPoint(n.ll);
  for(const e of ['from','to']){const q=B.coords[e==='from'?0:B.coords.length-1];if(map.latLngToLayerPoint(q).distanceTo(p)<30){if(B[e])return null;n.atEnd=e;n.ll=L.latLng(q[0],q[1]);break}}
  return n}
 function askJoin(A,end,n){const k=end==='to'?A.coords.length-1:0;A.coords[k]=[+n.ll.lat.toFixed(7),+n.ll.lng.toFixed(7)];save();
@@ -489,7 +489,8 @@ function nearCables(ll,px=26){const p=map.latLngToLayerPoint(ll),out=[];
  for(const c of db.items.filter(i=>i.type==='cabo')){const pts=c.coords.map(x=>map.latLngToLayerPoint(x));let bd=px,best=null;
   for(let i=1;i<pts.length;i++){const q=L.LineUtil.closestPointOnSegment(p,pts[i-1],pts[i]),d=q.distanceTo(p);if(d<bd){bd=d;best={c,i,ll:map.layerPointToLatLng(q),d}}}
   if(best)out.push(best)}
- return out.sort((a,b)=>a.d-b.d)}
+ /* trechos do mesmo cabo contam como um cabo só: fica o trecho mais perto */
+ const seen=new Set();return out.sort((a,b)=>a.d-b.d).filter(x=>{if(seen.has(x.c.name))return false;seen.add(x.c.name);return true})}
 /* coloca a caixa no cabo: o cabo é dividido em dois lances, um chegando e outro saindo da caixa */
 function placeOn(t,n){pending=null;const c=n.c,q=[+n.ll.lat.toFixed(7),+n.ll.lng.toFixed(7)];
  const dA=map.distance(c.coords[0],q),dB=map.distance(c.coords[c.coords.length-1],q);
@@ -793,8 +794,8 @@ async function addFotos(files){const it=get(sel);if(!it)return;let n=0;toast('Sa
 /* ---------- relatórios ---------- */
 const nf=v=>Math.round(v).toLocaleString('pt-BR');
 function repData(){const it=scoped(),ap=activePop(),R={};
- const cab={};it.filter(i=>i.type==='cabo').forEach(c=>{const k=c.props.fibras+' FO · '+(c.props.modelo||'—');const o=cab[k]=cab[k]||{n:0,tr:0,rs:0,fo:+c.props.fibras};o.n++;o.tr+=lenOf(c.coords);o.rs+=resM(c)});
- R.cabos={t:'Cabos por tipo',h:['Cabo','Lances','Traçado (m)','Reserva (m)','Total (m)'],r:Object.entries(cab).sort((a,b)=>a[1].fo-b[1].fo).map(([k,o])=>[k,o.n,Math.round(o.tr),Math.round(o.rs),Math.round(o.tr+o.rs)])};
+ const cab={};it.filter(i=>i.type==='cabo').forEach(c=>{const k=c.props.fibras+' FO · '+(c.props.modelo||'—');const o=cab[k]=cab[k]||{n:0,nm:new Set(),tr:0,rs:0,fo:+c.props.fibras};o.nm.add(c.name);o.n=o.nm.size;o.tr+=lenOf(c.coords);o.rs+=resM(c)});
+ R.cabos={t:'Cabos por tipo',h:['Cabo','Quantidade','Traçado (m)','Reserva (m)','Total (m)'],r:Object.entries(cab).sort((a,b)=>a[1].fo-b[1].fo).map(([k,o])=>[k,o.n,Math.round(o.tr),Math.round(o.rs),Math.round(o.tr+o.rs)])};
  const dr=it.filter(i=>i.type==='drop');R.cabos.r.push(['Drop',dr.length,Math.round(dr.reduce((a,d)=>a+lenOf(d.coords),0)),Math.round(dr.reduce((a,d)=>a+(+d.props.reserva||0),0)),Math.round(dr.reduce((a,d)=>a+lenM(d),0))]);
  const tot=R.cabos.r.slice(0,-1).reduce((a,r)=>a+r[4],0);R.cabos.r.push(['Total de cabo (sem drop)','',  '','',tot]);
  const cnt=t=>it.filter(i=>i.type===t).length;
