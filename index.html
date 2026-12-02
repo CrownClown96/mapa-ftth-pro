@@ -160,6 +160,9 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .mk-cliente{background:#2563eb;border-radius:50%;width:16px;height:16px;font-size:0}
 .sel .mk{outline:3px solid var(--sel);outline-offset:2px}
 .vx{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--sel)}
+.vx.gh{position:relative;width:12px;height:12px;margin:5px;opacity:.55;border-width:2px;background:var(--sel)}
+.vx.gh::after{content:'';position:absolute;inset:-9px}
+.vx.end{width:20px;height:20px;margin:-3px;background:#f59e0b;border-color:#fff;box-shadow:0 0 0 3px #f59e0b}
 .gps{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,115,232,.25)}
 .leaflet-interactive:focus,.leaflet-container path:focus{outline:none}
 .leaflet-tooltip{font-size:12px;padding:2px 6px}
@@ -242,7 +245,7 @@ const dot=hex=>`<i class="dot" style="background:${hex}"></i>`;
 const fmtM=m=>m>=1000?(m/1000).toFixed(2).replace('.',',')+' km':Math.round(m)+' m';
 
 /* ---------- dados ---------- */
-let db,hist=[],sel=null,mode=null,draft=null,gpsPos=null,gpsWatch=null,armed=null;
+let ext=null,db,hist=[],sel=null,mode=null,draft=null,gpsPos=null,gpsWatch=null,armed=null;
 function load(){try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s)}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar no aparelho')}}
 function commit(){hist.push(JSON.stringify(db));if(hist.length>50)hist.shift()}
@@ -352,10 +355,19 @@ function renderMap(){
  if(s&&T[s.type].g==='ln'&&!mode){
   s.coords.forEach((c,k)=>{
    if((k===0&&s.from)||(k===s.coords.length-1&&s.to))return;
-   const v=L.marker(c,{draggable:true,icon:L.divIcon({className:'',html:'<div class="vx"></div>',iconSize:[14,14]})});
-   v.on('dragend',()=>{const p=v.getLatLng();commit();s.coords[k]=[p.lat,p.lng];save();renderAll()});
+   const isEnd=ext&&ext.id===s.id&&ext.end&&k===(ext.end==='to'?s.coords.length-1:0);
+   const v=L.marker(c,{draggable:true,zIndexOffset:isEnd?900:0,icon:L.divIcon({className:'',html:`<div class="vx${isEnd?' end':''}"></div>`,iconSize:[14,14]})});
+   v.on('dragend',()=>{const p=v.getLatLng();commit();s.coords[k]=[+p.lat.toFixed(7),+p.lng.toFixed(7)];save();renderAll()});
+   if(s.coords.length>2&&!ext)v.bindPopup(`<button class="btn sm dan vdel" data-k="${k}">Remover este ponto</button>`,{offset:[0,-4]});
    gEdit.addLayer(v);
   });
+  /* bolinhas no meio de cada trecho: arraste (ou toque) para criar um ponto novo */
+  if(!ext)for(let k=0;k<s.coords.length-1;k++){const a=map.latLngToLayerPoint(s.coords[k]),b=map.latLngToLayerPoint(s.coords[k+1]);if(a.distanceTo(b)<44)continue;
+   const m=map.layerPointToLatLng(a.add(b).divideBy(2));
+   const g=L.marker(m,{draggable:true,zIndexOffset:-100,icon:L.divIcon({className:'',html:'<div class="vx gh"></div>',iconSize:[22,22]})});
+   const ins=ll=>{commit();s.coords.splice(k+1,0,[+ll.lat.toFixed(7),+ll.lng.toFixed(7)]);save();renderAll()};
+   g.on('dragend',()=>ins(g.getLatLng()));g.on('click',e=>{L.DomEvent.stopPropagation(e);ins(m);toast('Ponto criado. Arraste a bolinha para o lugar certo.')});
+   gEdit.addLayer(g)}
  }
 }
 function moveNode(it,lat,lng){
@@ -376,7 +388,11 @@ function setMode(t){
  renderHint();renderAll();
 }
 function renderHint(){
- const h=$('#hint');if(!mode){h.hidden=true;return}h.hidden=false;
+ const h=$('#hint');
+ if(ext){h.hidden=false;const s=get(ext.id);
+  if(!ext.end){h.innerHTML=`<p>As duas pontas de ${esc(s.name)} estão soltas. Estender a partir de qual?</p><div class="btns" style="flex-basis:100%"><button class="btn pri" data-h="xFrom">Ponta inicial</button><button class="btn pri" data-h="xTo">Ponta final</button><button class="btn" data-h="xCancel">Cancelar</button></div>`;return}
+  h.innerHTML=`<p>${ext.n?`+${ext.n} ponto${ext.n>1?'s':''} · ${esc(s.name)} agora com ${fmtM(lenOf(s.coords))}. `:''}Toque no mapa para continuar o traçado a partir da ponta laranja. Se terminar numa caixa, ela fica ligada.</p>${ext.n?'<button class="btn" data-h="xBack">Desfazer ponto</button>':''}<button class="btn" data-h="xCancel">Cancelar</button><button class="btn pri" data-h="xDone">Concluir</button>`;return}
+ if(!mode){h.hidden=true;return}h.hidden=false;
  if(pending){h.innerHTML=`<p>Passa mais de um cabo aqui. Vincular ${pending.t==='cto'?'a CTO':pending.t==='ceo'?'a CEO':'a derivação'} a qual?</p><div class="btns" style="flex-basis:100%">${pending.cs.map((n,i)=>`<button class="btn pri" data-h="pick" data-i="${i}"><i class="dot" style="background:${capColor(n.c.props.fibras)}"></i> ${esc(n.c.name)} · ${n.c.props.fibras} FO</button>`).join('')}<button class="btn" data-h="free">Não vincular</button><button class="btn" data-h="cancel">Cancelar</button></div>`;return}
  if(T[mode].g==='pt'){
   h.innerHTML=`<p>${mode==='reserva'?'Toque em cima do cabo, no poste onde ficou a reserva técnica.':`Toque no mapa onde fica ${mode==='cliente'?'o cliente':'a '+T[mode].l}.${['ceo','cto','derivacao'].includes(mode)?' Em cima de um cabo, ela fica vinculada a ele.':''}`}</p><button class="btn" data-h="gps">Usar meu GPS</button><button class="btn" data-h="cancel">Cancelar</button>`;
@@ -387,6 +403,10 @@ function renderHint(){
 }
 $('#hint').addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.dataset.h;if(!a)return;
  if(a==='cancel'){pending=null;setMode(null)}
+ if(a==='xFrom'||a==='xTo'){ext.end=a==='xTo'?'to':'from';renderAll();renderHint()}
+ if(a==='xBack'&&ext.n){const s=get(ext.id);ext.end==='to'?s.coords.pop():s.coords.shift();ext.n--;save();renderAll();renderHint()}
+ if(a==='xCancel'){const s=get(ext.id);while(ext.n){ext.end==='to'?s.coords.pop():s.coords.shift();ext.n--}save();endExt()}
+ if(a==='xDone')endExt(true);
  if(a==='pick')placeOn(pending.t,pending.cs[+e.target.closest('[data-i]').dataset.i]);
  if(a==='free')placeFree(pending.t,pending.ll);
  if(a==='back'){draft.coords.pop();draft.ids.pop();drawDraft();renderHint()}
@@ -395,6 +415,14 @@ $('#hint').addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.da
 });
 function snap(ll){const p=map.latLngToContainerPoint(ll);let best=null,bd=24;
  for(const it of db.items){if(T[it.type].g!=='pt'||it.type==='reserva')continue;const d=p.distanceTo(map.latLngToContainerPoint([it.lat,it.lng]));if(d<bd){bd=d;best=it}}return best}
+function startExt(s){if(s.from&&s.to)return toast('As duas pontas estão ligadas a caixas. Para mudar o fim, arraste a caixa para o lugar certo.');
+ ext={id:s.id,end:s.from&&!s.to?'to':!s.from&&s.to?'from':null,n:0};commit();$('#panel').classList.add('min');renderAll();renderHint();
+ const p=s.coords[ext.end==='from'?0:s.coords.length-1];if(ext.end)map.panTo(p)}
+function extAdd(ll,node){const s=get(ext.id);if(node&&(node.id===s.from||node.id===s.to))return;
+ const pt=node?[node.lat,node.lng]:[+ll.lat.toFixed(7),+ll.lng.toFixed(7)];ext.end==='to'?s.coords.push(pt):s.coords.unshift(pt);ext.n++;
+ if(node&&node.type!=='poste'&&node.type!=='reserva'){s[ext.end]=node.id;save();toast(`${s.name} ligado à ${node.name}`);return endExt(true)}
+ save();renderAll();renderHint()}
+function endExt(ok){const s=get(ext.id),n=ext.n;ext=null;renderHint();select(s.id);if(ok&&n)toast(`${s.name}: +${n} ponto${n>1?'s':''}, agora com ${fmtM(lenOf(s.coords))}`)}
 function addVertex(ll,node){draft.coords.push(node?[node.lat,node.lng]:[+ll.lat.toFixed(7),+ll.lng.toFixed(7)]);draft.ids.push(node&&node.type!=='poste'?node.id:null);drawDraft();renderHint()}
 function drawDraft(){gDraft.clearLayers();if(!draft)return;
  if(draft.coords.length)L.polyline(draft.coords,{color:'#f59e0b',weight:4,dashArray:draft.type==='drop'?'6 5':null}).addTo(gDraft);
@@ -442,11 +470,13 @@ function placeOn(t,n){pending=null;const c=n.c,q=[+n.ll.lat.toFixed(7),+n.ll.lng
 function nearOn(c,r){const p=map.latLngToLayerPoint([r.lat,r.lng]),pts=c.coords.map(x=>map.latLngToLayerPoint(x));let d=1e9;for(let i=1;i<pts.length;i++)d=Math.min(d,L.LineUtil.pointToSegmentDistance(p,pts[i-1],pts[i]));return d}
 map.on('click',e=>{
  if(pending)return;
+ if(ext){if(ext.end)extAdd(e.latlng,snap(e.latlng));return}
  if(mode&&T[mode].g==='pt')return addPoint(mode,e.latlng);
  if(draft){const n=snap(e.latlng);return addVertex(e.latlng,n)}
  if(sel){sel=null;renderAll()}
 });
 function clickItem(it,e){L.DomEvent.stopPropagation(e);
+ if(ext){if(ext.end&&it.id!==ext.id)T[it.type].g==='pt'?extAdd(null,it):extAdd(e.latlng,null);return}
  if(draft){if(T[it.type].g==='pt')addVertex(null,it);else addVertex(e.latlng,null);return}
  if(pending)return;
  if(mode)return addPoint(mode,e.latlng);
@@ -787,7 +817,7 @@ function detail(it){
   h+=`<div class="sec"><h3>Atendimento</h3><dl class="kv"><dt>CTO</dt><dd>${cto?nm(cto.id)+' · porta '+Object.keys(cto.props.ocup).find(k=>cto.props.ocup[k]===it.id):'<span class="mut">sem porta ligada</span>'}</dd><dt>Drop</dt><dd>${d?nm(d.id)+' · '+fmtM(lenOf(d.coords)):'<span class="mut">sem drop</span>'}</dd></dl></div>`}
  if(['pop','ceo','cto','poste','derivacao','reserva','cliente'].includes(t))h+=fotoSec(it);
  if(T[t].g==='pt'&&t!=='reserva'&&t!=='poste'){const ls=linesAt(it.id);h+=`<div class="sec"><h3>Cabos ligados (${ls.length})</h3>${ls.map(l=>`<button class="item" data-sel="${esc(l.id)}"><span style="width:18px;height:4px;background:${lineStyle(l).color};border-radius:2px"></span><span class="nm">${esc(l.name)}</span><span class="ds">${l.props.fibras} FO · ${l.from===it.id?'sai para ':'vem de '}${esc(get(l.from===it.id?l.to:l.from)?.name||'—')}</span></button>`).join('')||'<p class="mut" style="margin:0">Nenhum. Use Cabo ou Drop e toque nesta caixa.</p>'}</div>`}
-  h+=`<div class="sec"><div class="btns">${['ceo','cto'].includes(t)?'<button class="btn pri" data-a="diag">Diagrama de fusão</button>':''}${['ceo','cto','cliente'].includes(t)?'<button class="btn" data-a="trace">Rastrear até a OLT</button>':''}<button class="btn" data-a="zoom">Centralizar no mapa</button>${T[t].g==='pt'?'<button class="btn" data-a="here">Mover para meu GPS</button>':''}<button class="btn dan ${armed==='del'?'arm':''}" data-a="del">${armed==='del'?'Toque de novo para excluir':'Excluir'}</button></div></div>`;
+  h+=`<div class="sec"><div class="btns">${['ceo','cto'].includes(t)?'<button class="btn pri" data-a="diag">Diagrama de fusão</button>':''}${['ceo','cto','cliente'].includes(t)?'<button class="btn" data-a="trace">Rastrear até a OLT</button>':''}${T[t].g==='ln'?'<button class="btn" data-a="ext">Estender traçado</button>':''}<button class="btn" data-a="zoom">Centralizar no mapa</button>${T[t].g==='pt'?'<button class="btn" data-a="here">Mover para meu GPS</button>':''}<button class="btn dan ${armed==='del'?'arm':''}" data-a="del">${armed==='del'?'Toque de novo para excluir':'Excluir'}</button></div></div>`;
  return h;
 }
 function splitSec(it){const sp=it.props.splitters;
@@ -855,6 +885,7 @@ document.addEventListener('click',e=>{
   cfClose(){fibView=null;drawFib();renderPanel()},
   pTab(){popTab=e.target.closest('[data-k]').dataset.k;renderPanel()},
   zoom(){select(sel,true)},
+  ext(){startExt(it)},
   diag(){openDiag(it)},
   trace(){startTrace(it)},
   untrace(){trace=null;drawTrace();renderPanel()},
@@ -874,6 +905,7 @@ document.addEventListener('click',e=>{
   imp(){$('#fImp').click()}
  })[a]?.();
 });
+document.addEventListener('click',e=>{const d=e.target.closest('.vdel');if(d){const s=get(sel);map.closePopup();if(s&&s.coords.length>2){commit();s.coords.splice(+d.dataset.k,1);save();renderAll();toast('Ponto removido')}return}});
 document.addEventListener('click',e=>{const b=e.target.closest('.psel');if(b){map.closePopup();select(b.dataset.id,true)}});
 pb.addEventListener('submit',e=>{if(e.target.dataset.nota){e.preventDefault();const v=e.target.n.value.trim(),it=get(sel);if(v&&it){commit();(it.props.notas=it.props.notas||[]).push({t:Date.now(),txt:v});save();renderPanel()}return}
  if(e.target.id==='geoF'){e.preventDefault();const v=$('#geoQ').value.trim();if(v)geoSearch(v)}});
