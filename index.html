@@ -100,6 +100,10 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .dh2{fill:var(--ink);font:700 15px system-ui,sans-serif}
 .dt{fill:var(--ink);font:13px system-ui,sans-serif}
 .dm{fill:var(--mut);font:12px system-ui,sans-serif}
+.fd{fill:var(--ink);font:12px system-ui,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:6px;stroke-linejoin:round}
+.fcol{stroke:var(--line);stroke-width:1}.ftb{fill:var(--soft)}
+.fo{stroke:#0006;stroke-width:6;stroke-linecap:round}.fi{stroke-width:4;stroke-linecap:round}.ff{stroke:#94a3b8;stroke-width:2;stroke-dasharray:5 5}
+.fleg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:4px 12px 8px;font-size:13px}.fl{display:inline-block;width:26px;height:0;vertical-align:middle;margin-right:6px}.fl.o{border-top:4px solid #2563eb}.fl.f{border-top:2px dashed #94a3b8}
 .df{stroke:#334155;stroke-width:1.5}
 .ds{fill:color-mix(in srgb,var(--acc) 16%,var(--bg));stroke:var(--acc);stroke-width:2}
 .dl{fill:none;stroke-width:3}
@@ -649,6 +653,34 @@ function traceSec(){if(!trace||trace.id!==sel)return '';const r=trace.r,st=trace
 function openDiag(it){$('#dT').textContent=it.name;const p=it.props,r=recOf(it);
  $('#dS').textContent=[isMix(it)?'CTO + CEO de ramal':T[it.type].full||T[it.type].l,(it.type==='ceo'||isMix(it))&&p.funcao,p.ramal&&(/^ramal/i.test(p.ramal)?p.ramal:'Ramal '+p.ramal),p.endereco,r&&('Sinal '+dbm(r.p)),new Date().toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');
  $('#diag').hidden=false;drawDiag(it)}
+/* ---------- diagrama de fibras do cabo (linear) ---------- */
+function openFibDiag(c){const ls=lancesOf(c),n=+c.props.fibras,fpt=+c.props.fpt||12;
+ const nodes=[get(ls[0].from),...ls.map(l=>get(l.to))];
+ const tot=ls.reduce((a,l)=>a+lenM(l),0);
+ $('#dT').textContent=c.name+' · diagrama de fibras';
+ $('#dS').textContent=[`${n} FO`,c.props.modelo,c.props.ramal&&(/^ramal/i.test(c.props.ramal)?c.props.ramal:'Ramal '+c.props.ramal),`${ls.length} trecho${ls.length>1?'s':''}`,fmtM(tot)+' com reserva',new Date().toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');
+ const LW=170,SW=230,X=j=>LW+30+j*SW,W=X(nodes.length-1)+250,RH=19,TH=22;let y=92,rows='',tx='',free=0,used=0;
+ const lbl=(x,yy,t,col,anchor='start')=>`<text x="${x}" y="${yy+4}" class="fd" text-anchor="${anchor}"${col?` style="fill:${col}"`:''}>${esc(t)}</text>`;
+ const short=t=>t.length>38?t.slice(0,37)+'…':t;
+ let hd='';nodes.forEach((b,j)=>{const x=X(j);hd+=`<line x1="${x}" y1="64" x2="${x}" y2="@H@" class="fcol"/>`;
+  if(b){hd+=`<rect x="${x-9}" y="14" width="18" height="18" rx="${b.type==='ceo'||b.type==='derivacao'?9:4}" fill="${T[b.type].c}"/><text x="${x}" y="27" class="dh" text-anchor="middle" style="font-size:10px">${b.type==='derivacao'?'D':isMix(b)?'CE':T[b.type].ch}</text>`+lbl(x,44,b.name,'','middle')+(b.props.ramal||b.props.funcao&&b.type==='ceo'?lbl(x,58,short([b.type==='ceo'||isMix(b)?b.props.funcao.split(' ')[0]:'',b.props.ramal&&(/^ramal/i.test(b.props.ramal)?b.props.ramal:'ramal '+b.props.ramal)].filter(Boolean).join(' · ')),'var(--mut)','middle'):'')}
+  else hd+=lbl(x,44,'ponta solta','var(--mut)','middle')});
+ ls.forEach((l,i)=>{hd+=lbl((X(i)+X(i+1))/2,74,fmtM(lenM(l)),'var(--mut)','middle')});
+ for(let f=1;f<=n;f++){const ff=fib(f,c);
+  if(n>fpt&&(f-1)%fpt===0){rows+=`<rect x="0" y="${y-4}" width="${W}" height="${TH-4}" class="ftb"/>`+(ff.th?`<circle cx="14" cy="${y+5}" r="5" fill="${ff.th}" stroke="#0003"/>`:'')+lbl(26,y+5,ff.txt.split(' · ')[0],'');y+=TH}
+  const sts=ls.map(l=>cfStatus(l,f));if(sts.some(x=>x.occ))used++;else free++;
+  rows+=`<circle cx="14" cy="${y}" r="5" fill="${ff.hex}" stroke="#0005"/>`+lbl(26,y,`F${f} ${ff.txt.split(' · ').pop()}${sts[0].tipo?' · '+sts[0].tipo:''}`,'');
+  ls.forEach((l,i)=>{const st=sts[i],x1=X(i)+(i?6:0),x2=X(i+1)-6;
+   rows+=st.occ?`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="fo"/><line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${ff.hex}" class="fi"/>`:`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="ff"/>`;
+   const B=get(l.to),r=cfFate(l,f);
+   if(r.use){rows+=`<circle cx="${X(i+1)}" cy="${y}" r="5" fill="${ff.hex}" stroke="#0007"/>`;const nx=i<ls.length-1&&!sts[i+1].occ;tx+=lbl(X(i+1)+9,y,short(r.use.replace(B?B.name+': ':'','').replace(/^.*?\): /,'')+(nx?' · livre depois':'')),nx?'#15803d':'')}
+   else if(r.cut)tx+=lbl(X(i+1)+9,y,'cortada aqui','#b45309');
+   else if(i===ls.length-1&&st.occ&&st.dest)tx+=lbl(X(i+1)+9,y,short(st.dest),'');
+   if(i>0&&st.occ&&!sts[i-1].occ){const A=get(l.from),o=fusWith(A,l,f)[0];rows+=`<circle cx="${X(i)}" cy="${y}" r="5" fill="#fff" stroke="${ff.hex}" stroke-width="3"/>`;if(o)tx+=lbl(X(i)-9,y,short(o.c.startsWith('spl:')?'← splitter S'+(+o.c.slice(4)+1):'← '+(get(o.c)?.name||'?')+' F'+o.f),'','end')}});
+  y+=RH}
+ const H=y+10;
+ $('#dBody').innerHTML=`<div class="fleg"><span><i class="fl o"></i>ocupada</span><span><i class="fl f"></i>livre</span><span>● usada na caixa</span><span>○ alimentada na caixa</span><b>${used} ocupada${used===1?'':'s'} · ${free} livre${free===1?'':'s'} em todo o cabo</b></div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${hd.replaceAll('@H@',H-6)}${rows}${tx}</svg><p class="mut" style="margin:8px 12px">${W>$('#dBody').clientWidth?'Arraste para o lado para ver o cabo inteiro, ou deite o celular. ':''}Fibra sem marca na caixa passa sangrada. Linha cheia na cor da fibra: ocupada nesse trecho; tracejada cinza: livre.</p>`;
+ $('#diag').hidden=false;$('#dBody').scrollTop=0}
 function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.splitters||[];
  const W=Math.max(680,box.clientWidth-8),RH=22,HH=28,G=16;
  const inFu=l=>fu.some(x=>x.a.c===l.id||x.b.c===l.id),dOk=l=>l.type==='cabo'||(l.type==='drop'&&(inFu(l)||(l.to===it.id&&get(l.from)?.type!=='cliente')));
@@ -866,7 +898,7 @@ function detail(it){
   h+=`<div class="sec"><h3>Atendimento</h3><dl class="kv"><dt>CTO</dt><dd>${cto?nm(cto.id)+' · porta '+Object.keys(cto.props.ocup).find(k=>cto.props.ocup[k]===it.id):'<span class="mut">sem porta ligada</span>'}</dd><dt>Drop</dt><dd>${d?nm(d.id)+' · '+fmtM(lenOf(d.coords)):'<span class="mut">sem drop</span>'}</dd></dl></div>`}
  if(['pop','ceo','cto','poste','derivacao','reserva','cliente'].includes(t))h+=fotoSec(it);
  if(T[t].g==='pt'&&t!=='reserva'&&t!=='poste'){const ls=linesAt(it.id);h+=`<div class="sec"><h3>Cabos ligados (${ls.length})</h3>${ls.map(l=>`<button class="item" data-sel="${esc(l.id)}"><span style="width:18px;height:4px;background:${lineStyle(l).color};border-radius:2px"></span><span class="nm">${esc(l.name)}</span><span class="ds">${l.props.fibras} FO · ${l.from===it.id?'sai para ':'vem de '}${esc(get(l.from===it.id?l.to:l.from)?.name||'—')}</span></button>`).join('')||'<p class="mut" style="margin:0">Nenhum. Use Cabo ou Drop e toque nesta caixa.</p>'}</div>`}
-  h+=`<div class="sec"><div class="btns">${['ceo','cto'].includes(t)?'<button class="btn pri" data-a="diag">Diagrama de fusão</button>':''}${['ceo','cto','cliente'].includes(t)?'<button class="btn" data-a="trace">Rastrear até a OLT</button>':''}${T[t].g==='ln'?'<button class="btn" data-a="ext">Estender traçado</button>':''}<button class="btn" data-a="zoom">Centralizar no mapa</button>${T[t].g==='pt'?'<button class="btn" data-a="here">Mover para meu GPS</button>':''}<button class="btn dan ${armed==='del'?'arm':''}" data-a="del">${armed==='del'?'Toque de novo para excluir':'Excluir'}</button></div></div>`;
+  h+=`<div class="sec"><div class="btns">${['ceo','cto'].includes(t)?'<button class="btn pri" data-a="diag">Diagrama de fusão</button>':''}${t==='cabo'?'<button class="btn pri" data-a="fdiag">Diagrama de fibras</button>':''}${['ceo','cto','cliente'].includes(t)?'<button class="btn" data-a="trace">Rastrear até a OLT</button>':''}${T[t].g==='ln'?'<button class="btn" data-a="ext">Estender traçado</button>':''}<button class="btn" data-a="zoom">Centralizar no mapa</button>${T[t].g==='pt'?'<button class="btn" data-a="here">Mover para meu GPS</button>':''}<button class="btn dan ${armed==='del'?'arm':''}" data-a="del">${armed==='del'?'Toque de novo para excluir':'Excluir'}</button></div></div>`;
  return h;
 }
 function splitSec(it){const sp=it.props.splitters;
@@ -938,6 +970,7 @@ document.addEventListener('click',e=>{
   zoom(){select(sel,true)},
   ext(){startExt(it)},
   diag(){openDiag(it)},
+  fdiag(){openFibDiag(it)},
   trace(){startTrace(it)},
   untrace(){trace=null;drawTrace();renderPanel()},
   here(){withGps(p=>{commit();moveNode(it,p[0],p[1]);save();renderAll();map.setView(p,19);toast('Posição atualizada pelo GPS')})},
