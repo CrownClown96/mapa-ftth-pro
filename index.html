@@ -150,6 +150,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .mk{display:flex;align-items:center;justify-content:center;font:700 11px/1 system-ui,sans-serif;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);width:24px;height:24px}
 .mk-cto{background:#1f9d55;border-radius:6px}
 .mk-ceo{background:#6d28d9;border-radius:50%}
+.mk.mix{box-shadow:0 0 0 3px #6d28d9,0 1px 3px rgba(0,0,0,.4);letter-spacing:-1px}.mk.mix small{font-size:9px;background:#6d28d9;border-radius:3px;padding:0 2px;margin-left:1px;letter-spacing:0}
 .mk-poste{background:#78716c;border-radius:3px;width:13px;height:13px;border-width:2px;font-size:0}
 .mk-reserva{background:#0f766e;border-radius:50%;width:22px;height:22px;box-shadow:0 0 0 3px rgba(15,118,110,.35),0 1px 4px rgba(0,0,0,.45)}
 .mk-n{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#0f172a;border:2px solid #0f172a;font:700 12px/1 system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -252,7 +253,7 @@ function commit(){hist.push(JSON.stringify(db));if(hist.length>50)hist.shift()}
 const get=id=>db.items.find(i=>i.id===id);
 const nextName=t=>{const p=T[t].p;let n=db.items.filter(i=>i.type===t).length+1;let nm;do{nm=p+'-'+String(n).padStart(2,'0');n++}while(db.items.some(i=>i.name===nm));return nm};
 function defaults(t){return{
- cto:{portas:8,fibraSpl:1,status:'Ativa',endereco:'',ramal:'',medido:'',splitters:[{ratio:'1:8',nivel:'Secundário'}],fusoes:[],ocup:{}},
+ cto:{ceo:'Não',funcao:'Derivação (sangria)',capacidade:24,portas:8,fibraSpl:1,status:'Ativa',endereco:'',ramal:'',medido:'',splitters:[{ratio:'1:8',nivel:'Secundário'}],fusoes:[],ocup:{}},
  ceo:{funcao:'Emenda de rompimento',ramal:'',modelo:'',capacidade:24,medido:'',splitters:[],fusoes:[]},
  pop:{olt:'',pons:16,gbic:3,limite:64,placas:[]},
  reserva:{metros:20,cabo:'',local:''},
@@ -299,14 +300,15 @@ const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Worl
 L.control.layers({'Mapa (ruas)':osm,'Satélite':sat},null,{position:'topright'}).addTo(map);
 L.control.zoom({position:'topright'}).addTo(map);
 L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
-const Leg=L.Control.extend({onAdd(){const d=L.DomUtil.create('details','legend');d.innerHTML=`<summary>Legenda</summary>${CAP.map(([n])=>`<div><i style="border-color:${capColor(n)}"></i>${n} FO</div>`).join('')}<div><i style="border-color:#7b8798"></i>outras</div><div><i style="border-top-style:dashed;border-top-width:3px;border-color:${T.drop.c}"></i>Drop</div><div><i style="border-top-style:dotted;border-top-width:5px;border-color:#dc2626"></i>Sem poste</div><div style="margin-top:4px"><b>CTO</b></div><div><span class="lq" style="background:#1f9d55"></span>com portas livres</div><div><span class="lq" style="background:#d97706"></span>75% ou mais</div><div><span class="lq" style="background:#dc2626"></span>lotada</div>`;L.DomEvent.disableClickPropagation(d);return d}});
+const Leg=L.Control.extend({onAdd(){const d=L.DomUtil.create('details','legend');d.innerHTML=`<summary>Legenda</summary>${CAP.map(([n])=>`<div><i style="border-color:${capColor(n)}"></i>${n} FO</div>`).join('')}<div><i style="border-color:#7b8798"></i>outras</div><div><i style="border-top-style:dashed;border-top-width:3px;border-color:${T.drop.c}"></i>Drop</div><div><i style="border-top-style:dotted;border-top-width:5px;border-color:#dc2626"></i>Sem poste</div><div style="margin-top:4px"><b>CTO</b></div><div><span class="lq" style="background:#1f9d55"></span>com portas livres</div><div><span class="lq" style="background:#d97706"></span>75% ou mais</div><div><span class="lq" style="background:#dc2626"></span>lotada</div><div><span class="lq" style="background:#1f9d55;box-shadow:0 0 0 2px #6d28d9"></span>CTO que também é CEO</div>`;L.DomEvent.disableClickPropagation(d);return d}});
 const leg=new Leg({position:'bottomleft'}).addTo(map);
 const gNet=L.featureGroup().addTo(map),gEdit=L.layerGroup().addTo(map),gDraft=L.layerGroup().addTo(map),gGps=L.layerGroup().addTo(map);
 let lay={};
 const lenOf=c=>{let s=0;for(let i=1;i<c.length;i++)s+=map.distance(c[i-1],c[i]);return s};
 const lineStyle=it=>it.type==='drop'?{color:T.drop.c,weight:2.5,dashArray:'6 5'}:it.type==='semposte'?{color:'#dc2626',weight:6,dashArray:'1 10',lineCap:'round'}:{color:capColor(it.props.fibras),weight:+it.props.fibras>=72?6:+it.props.fibras>=24?5:4};
 const occ=it=>{const u=Object.values(it.props.ocup||{}).filter(Boolean).length,n=+it.props.portas||1;return {u,n,r:u/n,c:u>=n?'#dc2626':u/n>=.75?'#d97706':'#1f9d55'}};
-const iconOf=(it,s)=>L.divIcon({className:s?'sel':'',html:`<div class="mk mk-${it.type}"${it.type==='cto'?` style="background:${occ(it).c}"`:''}>${it.type==='derivacao'?'<i>D</i>':T[it.type].ch}</div>`,iconSize:it.type==='pop'?[28,28]:it.type==='cliente'?[16,16]:it.type==='poste'?[13,13]:[24,24]});
+const isMix=it=>it&&it.type==='cto'&&it.props.ceo==='Sim';
+const iconOf=(it,s)=>L.divIcon({className:s?'sel':'',html:`<div class="mk mk-${it.type}${isMix(it)?' mix':''}"${it.type==='cto'?` style="background:${occ(it).c}"`:''}>${it.type==='derivacao'?'<i>D</i>':isMix(it)?'C<small>E</small>':T[it.type].ch}</div>`,iconSize:it.type==='pop'?[28,28]:it.type==='cliente'?[16,16]:it.type==='poste'?[13,13]:[24,24]});
 
 let SHARED={runs:[],by:{}};
 function calcShared(){const Z=18,cabs=db.items.filter(i=>i.type==='cabo'),runs=[],by={};
@@ -546,10 +548,11 @@ function calcSignal(){
   const bn=n=>String(n||'').replace(/\/\d+$/,''),sameB=l=>bn(l.name)===bn(c.name);
   if(B.type==='derivacao'){others.forEach(l=>st.push({...s,c:l,from:bid,P,dist:cur.dist}));continue}
   const fu=B.props.fusoes||[],sp=B.props.splitters||[];
-  const viaSplit=(k,Pin,est)=>{const r=sp[k];if(!r)return;const Ps=Pin-SPL[r.ratio],ns={...s,P:Ps,dist:cur.dist,spl:s.spl+1,sl:s.sl+SPL[r.ratio],est:s.est||est,tr:{t:'spl',box:bid,k,ratio:r.ratio,P:Ps,prev:s.tr}};
+  const outF=k=>fu.some(x=>[x.a,x.b].some(e=>e.c==='spl:'+k&&+e.f>0)),svis=new Set();
+  const viaSplit=(k,Pin,est,base=s)=>{const r=sp[k];if(!r||svis.has(k))return;svis.add(k);const Ps=Pin-SPL[r.ratio],ns={...base,P:Ps,dist:cur.dist,spl:base.spl+1,sl:base.sl+SPL[r.ratio],est:base.est||est,tr:{t:'spl',box:bid,k,ratio:r.ratio,P:Ps,prev:base.tr}};
    keep(S.spl,bid+':'+k,{...cur,...ns,c:c.id,f:s.f,p:Ps});
-   if(B.type==='cto'){const pp=Ps-PW.conector;keep(S.port,bid,{...cur,...ns,c:c.id,f:s.f,p:pp});feedDrops(B,pp,ns)}
-   for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c==='spl:'+k&&+e.f>0&&o.c&&!o.c.startsWith('spl:')){const l=get(o.c);if(l)st.push({...ns,c:l,f:+o.f,from:bid,P:Ps-PW.fusao,fus:ns.fus+1})}};
+   if(B.type==='cto'&&!outF(k)){const pp=Ps-PW.conector;keep(S.port,bid,{...cur,...ns,c:c.id,f:s.f,p:pp});feedDrops(B,pp,ns)}
+   for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c==='spl:'+k&&+e.f>0&&o.c){if(o.c.startsWith('spl:')){if(!+o.f)viaSplit(+o.c.slice(4),Ps-PW.fusao,est,{...ns,fus:ns.fus+1})}else{const l=get(o.c);if(l)st.push({...ns,c:l,f:+o.f,from:bid,P:Ps-PW.fusao,fus:ns.fus+1})}}};
   if(!fu.length){
    if(B.type==='cto'){if(s.f!==(+B.props.fibraSpl||1)){others.forEach(l=>st.push({...s,c:l,from:bid,P,dist:cur.dist,est:true}))}else{if(sp.length){let tot=sp.reduce((a,r)=>a+SPL[r.ratio],0);const pp=P-PW.fusao-tot-PW.conector,ns={...s,dist:cur.dist,fus:s.fus+1,spl:s.spl+sp.length,sl:s.sl+tot,est:true,tr:{t:'spl',box:bid,k:-1,ratio:sp.map(r=>r.ratio).join(' + '),P:pp+PW.conector,prev:s.tr,est:true}};
      keep(S.port,bid,{...cur,...ns,c:c.id,f:s.f,p:pp});feedDrops(B,pp,ns)}else{const pp=P-PW.conector;keep(S.port,bid,{...cur,p:pp,est:true});feedDrops(B,pp,{...s,dist:cur.dist,est:true})}}}
@@ -634,7 +637,7 @@ function traceSec(){if(!trace||trace.id!==sel)return '';const r=trace.r,st=trace
  return `<div class="sec trace"><h3>Rastreio até a OLT <button class="btn sm" data-a="untrace">Limpar</button></h3><ol class="steps">${rows}${fin?`<li>${fin}</li>`:''}</ol><p style="margin:8px 0 0">Perda total: <b>${dB(tot)}</b> · ${badge(r.p)}</p>${r.est?'<p class="mut" style="margin:6px 0 0">⚑ Caminho estimado: há caixas sem fusões cadastradas.</p>':''}</div>`}
 /* ---------- diagrama de fusão ---------- */
 function openDiag(it){$('#dT').textContent=it.name;const p=it.props,r=recOf(it);
- $('#dS').textContent=[T[it.type].full||T[it.type].l,p.funcao,p.ramal&&(/^ramal/i.test(p.ramal)?p.ramal:'Ramal '+p.ramal),p.endereco,r&&('Sinal '+dbm(r.p)),new Date().toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');
+ $('#dS').textContent=[isMix(it)?'CTO + CEO de ramal':T[it.type].full||T[it.type].l,(it.type==='ceo'||isMix(it))&&p.funcao,p.ramal&&(/^ramal/i.test(p.ramal)?p.ramal:'Ramal '+p.ramal),p.endereco,r&&('Sinal '+dbm(r.p)),new Date().toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');
  $('#diag').hidden=false;drawDiag(it)}
 function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.splitters||[];
  const W=Math.max(680,box.clientWidth-8),RH=22,HH=28,G=16;
@@ -726,7 +729,7 @@ function network(s){
  <div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
- if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
+ if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
  if(i.type==='ceo')return `${p.funcao.split(' ')[0]} · ${p.fusoes.length} fusões`;
  if(i.type==='semposte')return `${p.motivo} · ${fmtM(lenOf(i.coords))}`;
  if(T[i.type].g==='ln')return `${p.fibras} FO · ${fmtM(lenOf(i.coords))}`;
@@ -786,8 +789,8 @@ function repData(){const it=scoped(),ap=activePop(),R={};
  const dr=it.filter(i=>i.type==='drop');R.cabos.r.push(['Drop',dr.length,Math.round(dr.reduce((a,d)=>a+lenOf(d.coords),0)),Math.round(dr.reduce((a,d)=>a+(+d.props.reserva||0),0)),Math.round(dr.reduce((a,d)=>a+lenM(d),0))]);
  const tot=R.cabos.r.slice(0,-1).reduce((a,r)=>a+r[4],0);R.cabos.r.push(['Total de cabo (sem drop)','',  '','',tot]);
  const cnt=t=>it.filter(i=>i.type===t).length;
- R.caixas={t:'Caixas e elementos',h:['Elemento','Quantidade'],r:[['POP',cnt('pop')],['CEO',cnt('ceo')],['CTO',cnt('cto')],['Derivação',cnt('derivacao')],['Reserva técnica',cnt('reserva')],['Poste',cnt('poste')],['Cliente',cnt('cliente')],['Trecho sem poste',cnt('semposte')]]};
- const sp={};it.filter(i=>i.type==='ceo'||i.type==='cto').forEach(b=>(b.props.splitters||[]).forEach(x=>{const k=x.ratio+' · '+x.nivel+' · '+(b.type==='cto'?'CTO':'CEO');sp[k]=(sp[k]||0)+1}));
+ R.caixas={t:'Caixas e elementos',h:['Elemento','Quantidade'],r:[['POP',cnt('pop')],['CEO',cnt('ceo')],['CTO',cnt('cto')],['  das quais também CEO',it.filter(isMix).length],['Derivação',cnt('derivacao')],['Reserva técnica',cnt('reserva')],['Poste',cnt('poste')],['Cliente',cnt('cliente')],['Trecho sem poste',cnt('semposte')]]};
+ const sp={};it.filter(i=>i.type==='ceo'||i.type==='cto').forEach(b=>(b.props.splitters||[]).forEach(x=>{const k=x.ratio+' · '+x.nivel+' · '+(isMix(b)?'CTO + CEO':b.type==='cto'?'CTO':'CEO');sp[k]=(sp[k]||0)+1}));
  R.spl={t:'Splitters',h:['Splitter','Quantidade'],r:Object.entries(sp).sort()};
  R.pop={t:'Ocupação por POP',h:['POP','Cidade','CTOs','Portas CTO','Usadas','Ocupação','Clientes','Portas PON','PON em uso','PON lotadas'],r:pops().filter(p=>!ap||p.id===ap.id).map(p=>{const ct=db.items.filter(i=>i.type==='cto'&&OWN[i.id]===p.id);const po=ct.reduce((a,c)=>a+(+c.props.portas||0),0),us=ct.reduce((a,c)=>a+occ(c).u,0),pu=ponUse(p);
   return [p.name,(p.props.cidade||'')+(p.props.uf?'/'+p.props.uf:''),ct.length,po,us,po?Math.round(us/po*100)+'%':'—',db.items.filter(i=>i.type==='cliente'&&OWN[i.id]===p.id).length,pu.length,pu.filter(u=>u.ks.length).length,pu.filter(u=>u.r>=1).length]})};
@@ -819,7 +822,7 @@ function popFibras(it,c){const p=it.props,fm=p.fib||{},n=+c.props.fibras,fpt=+c.
   <div class="pfg"><select class="mini" data-pf="${esc(k)}" data-pk="tipo">${TIPOS.map(t=>`<option ${t===(v.tipo||'Livre')?'selected':''}>${t}</option>`).join('')}</select><input class="mini" data-pf="${esc(k)}" data-pk="ramal" list="ramais" placeholder="Ramal" value="${esc(v.ramal??(v.tipo&&v.tipo!=='Livre'?c.props.ramal||'':''))}">${(p.placas||[]).length&&(v.tipo||'Livre')==='PON'?`<select class="mini" data-pf="${esc(k)}" data-pk="pon"><option value="">Porta PON…</option>${p.placas.map(b=>Array.from({length:+b.portas},(_,y)=>{const val=b.slot+'/'+(y+1);return `<option value="${val}" ${v.pon===val?'selected':''}>Placa ${esc(b.slot)} · PON ${y+1}</option>`}).join('')).join('')}</select>`:`<input class="mini" data-pf="${esc(k)}" data-pk="pon" placeholder="${v.tipo==='PON'?'Porta PON (ex.: 1/3)':'Equip./porta'}" value="${esc(v.pon||'')}">`}<input class="mini" data-pf="${esc(k)}" data-pk="dest" placeholder="Para onde vai (ex.: POP Valinhos)" value="${esc(v.dest||'')}"></div></div>`}
  return h+`<datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`}
 function detail(it){
- const p=it.props,t=it.type;let h=`<div class="sec"><div class="row"><button class="btn sm" data-a="back">‹ Rede</button><span class="mut" style="margin-left:auto">${T[t].full||T[t].l}</span></div><h2 style="margin-top:10px">${esc(it.name)}</h2>`;
+ const p=it.props,t=it.type;let h=`<div class="sec"><div class="row"><button class="btn sm" data-a="back">‹ Rede</button><span class="mut" style="margin-left:auto">${isMix(it)?'CTO + CEO de ramal':T[t].full||T[t].l}</span></div><h2 style="margin-top:10px">${esc(it.name)}</h2>`;
  if(T[t].g==='pt')h+=`<p class="mut" style="margin:0">${it.lat.toFixed(6)}, ${it.lng.toFixed(6)} · arraste o ícone para mover</p>`;
  if(t==='pop'){const cs=linesAt(it.id).filter(l=>l.type==='cabo');if(!['dados','olt'].includes(popTab)&&!cs.some(c=>c.id===popTab))popTab='dados';
   h+=`</div><div class="tabs sc"><button class="tab ${popTab==='dados'?'on':''}" data-a="pTab" data-k="dados">Dados</button><button class="tab ${popTab==='olt'?'on':''}" data-a="pTab" data-k="olt">OLT (${(p.placas||[]).length} placas)</button>${cs.map(c=>`<button class="tab ${popTab===c.id?'on':''}" data-a="pTab" data-k="${esc(c.id)}"><i class="dot" style="background:${capColor(c.props.fibras)}"></i> ${esc(c.name)} · ${c.props.fibras} FO</button>`).join('')}</div>`;
@@ -827,7 +830,7 @@ function detail(it){
  h+=`</div>`+traceSec()+`<div class="sec">`+fld('name','Nome / identificação',it.name);
  const ram=()=>`<div class="f"><label for="f_ramal">Ramal</label><input id="f_ramal" data-k="p.ramal" list="ramais" value="${esc(p.ramal)}" placeholder="Ex.: Centro"><datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`;
  const med=()=>fld('p.medido','Potência medida (dBm, opcional)',p.medido,'text');
- if(t==='cto')h+=`<div class="grid2">${fld('p.portas','Portas',p.portas,'',[4,8,16,24])}${fld('p.status','Situação',p.status,'',['Projetada','Ativa','Lotada','Com defeito'])}${ram()}${med()}${p.fusoes.length?'':fld('p.fibraSpl','Fibra que alimenta o splitter',p.fibraSpl,'',Array.from({length:Math.max(12,...linesAt(it.id).filter(l=>l.type==='cabo').map(l=>+l.props.fibras))},(_,i)=>i+1))}</div>`+fld('p.endereco','Endereço / poste',p.endereco);
+ if(t==='cto')h+=fld('p.ceo','Também é CEO de ramal (emenda / derivação)',p.ceo,'',['Não','Sim'])+(p.ceo==='Sim'?`<div class="grid2">${fld('p.funcao','Função da CEO',p.funcao,'',['Emenda de rompimento','Derivação (sangria)','Emenda de passagem','Atendimento (splitter)'])}${fld('p.capacidade','Capacidade (fusões)',p.capacidade,'number')}</div><p class="mut" style="margin:0 0 10px">Cadastre os splitters (ex.: 1:2 + 1:8) e as fusões abaixo. Saída de splitter fusionada no cabo do ramal segue adiante; o splitter com saídas sem fusão atende as portas da CTO. Fibras sem fusão passam sangradas.</p>`:'')+`<div class="grid2">${fld('p.portas','Portas',p.portas,'',[4,8,16,24])}${fld('p.status','Situação',p.status,'',['Projetada','Ativa','Lotada','Com defeito'])}${ram()}${med()}${p.fusoes.length?'':fld('p.fibraSpl','Fibra que alimenta o splitter',p.fibraSpl,'',Array.from({length:Math.max(12,...linesAt(it.id).filter(l=>l.type==='cabo').map(l=>+l.props.fibras))},(_,i)=>i+1))}</div>`+fld('p.endereco','Endereço / poste',p.endereco);
  if(t==='ceo')h+=fld('p.funcao','Função da CEO',p.funcao,'',['Emenda de rompimento','Derivação (sangria)','Emenda de passagem','Atendimento (splitter)'])+`<div class="grid2">${ram()}${fld('p.modelo','Modelo',p.modelo)}${fld('p.capacidade','Capacidade (fusões)',p.capacidade,'number')}${med()}</div><p class="mut" style="margin:0 0 10px">Splitter dentro: <b>${p.splitters.length?p.splitters.map(x=>x.ratio).join(', '):'não'}</b>. Cabos: ${linesAt(it.id).filter(l=>l.to===it.id).length} chegando, ${linesAt(it.id).filter(l=>l.from===it.id).length} saindo.</p>`;
  if(t==='pop')h+=`<div class="grid2">${fld('p.cidade','Cidade',p.cidade||'')}${fld('p.uf','UF',p.uf||'')}${fld('p.olt','OLT',p.olt)}${fld('p.pons','Portas PON',p.pons,'number')}${fld('p.gbic','Potência do GBIC/SFP (dBm)',p.gbic,'text')}</div><p class="mut" style="margin:0 0 10px">GPON classe B+ sai com +1,5 a +5 dBm; classe C+ com +3 a +7 dBm.</p>`;
  if(t==='reserva'){const c=get(p.cabo);h+=`<div class="grid2">${fld('p.metros','Metros de reserva',p.metros,'number')}<div class="f"><label for="f_cabo">Cabo</label><select id="f_cabo" data-k="p.cabo"><option value="">—</option>${db.items.filter(i=>i.type==='cabo').map(l=>`<option value="${esc(l.id)}" ${l.id===p.cabo?'selected':''}>${esc(l.name)} (${l.props.fibras} FO)</option>`).join('')}</select></div></div>${fld('p.local','Poste / local',p.local)}<p class="mut" style="margin:0 0 10px">${c?`Somada no comprimento do ${esc(c.name)} e no cálculo de sinal.`:'Escolha o cabo para somar a reserva.'}</p>`}
@@ -867,7 +870,7 @@ function fusDest(it,x){const parts=[];
  return parts.length?`<span class="mut" style="grid-column:1/-1;font-size:13px">${parts.join(' &nbsp;|&nbsp; ')}</span>`:''}
 function endDot(c,f){if(!c||c.startsWith('spl:')||!+f)return '<i class="dot" style="visibility:hidden"></i>';return dot(fib(f,get(c)).hex)}
 function fusSec(it){const fu=it.props.fusoes;
- return `<div class="sec"><h3>Fusões ${it.type==='ceo'?`<span class="mut">${fu.length}/${it.props.capacidade}</span>`:''}<button class="btn sm" data-a="addFus">+ Fusão</button></h3><div class="tbl">${fu.map((x,k)=>`<div class="trow"><select class="mini" data-fu="${k}" data-fe="a" data-fk="c">${endOpts(it,x.a.c)}</select><span>${endDot(x.a.c,x.a.f)}</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="c">${endOpts(it,x.b.c)}</select><button class="x" data-a="rmFus" data-k="${k}" aria-label="Remover">×</button><select class="mini" data-fu="${k}" data-fe="a" data-fk="f">${fibOpts(it,x.a.c,x.a.f)}</select><span style="text-align:center">→</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="f">${fibOpts(it,x.b.c,x.b.f)}</select><span>${endDot(x.b.c,x.b.f)}</span>${fusDest(it,x)}</div>`).join('')||'<p class="mut" style="margin:0">Nenhuma fusão. Cores das fibras no padrão ABNT (1 Verde, 2 Amarelo, 3 Branco, 4 Azul…).</p>'}</div>${passTxt(it)}</div>`}
+ return `<div class="sec"><h3>Fusões ${it.type==='ceo'||isMix(it)?`<span class="mut">${fu.length}/${it.props.capacidade}</span>`:''}<button class="btn sm" data-a="addFus">+ Fusão</button></h3><div class="tbl">${fu.map((x,k)=>`<div class="trow"><select class="mini" data-fu="${k}" data-fe="a" data-fk="c">${endOpts(it,x.a.c)}</select><span>${endDot(x.a.c,x.a.f)}</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="c">${endOpts(it,x.b.c)}</select><button class="x" data-a="rmFus" data-k="${k}" aria-label="Remover">×</button><select class="mini" data-fu="${k}" data-fe="a" data-fk="f">${fibOpts(it,x.a.c,x.a.f)}</select><span style="text-align:center">→</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="f">${fibOpts(it,x.b.c,x.b.f)}</select><span>${endDot(x.b.c,x.b.f)}</span>${fusDest(it,x)}</div>`).join('')||'<p class="mut" style="margin:0">Nenhuma fusão. Cores das fibras no padrão ABNT (1 Verde, 2 Amarelo, 3 Branco, 4 Azul…).</p>'}</div>${passTxt(it)}</div>`}
 function passTxt(it){let h='';for(const c of linesAt(it.id).filter(l=>l.type==='cabo'&&l.to===it.id)){const nx=cfNext(c,it);if(!nx)continue;const u=[],k=[];
  for(let f=1;f<=+c.props.fibras;f++){const r=cfFate(c,f);if(r.use)u.push(f);else if(r.next&&r.sangria)k.push(f)}
  const nm=f=>`${dot(fib(f,c).hex)}F${f} ${esc(fib(f,c).txt.split(' · ').pop())}`;
@@ -893,7 +896,7 @@ pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;if(
  if(d.port){if(el.value)it.props.ocup[d.port]=el.value;else delete it.props.ocup[d.port]}
  if(d.pl){const b=it.props.placas[+d.pl];b[d.plk]=d.plk==='gbic'?(parseFloat(el.value.replace(',','.'))||0):d.plk==='portas'?+el.value:el.value.trim()}
  if(d.pf){const fm=it.props.fib=it.props.fib||{};const v=fm[d.pf]=fm[d.pf]||{};v[d.pk]=el.value;if(d.pk==='tipo'&&!v.ramal&&el.value!=='Livre'){const c=get(d.pf.split(':')[0]);if(c&&c.props.ramal)v.ramal=c.props.ramal}}
- save();renderMap();calcSignal();if(d.pl||d.pk==='pon'||d.k==='p.limite'||d.pk==='tipo'||d.sp||d.fu||d.port||['p.portas','p.fibraSpl','p.fibras','p.fpt','p.tubos','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
+ save();renderMap();calcSignal();if(d.pl||d.pk==='pon'||d.k==='p.limite'||d.pk==='tipo'||d.sp||d.fu||d.port||['p.ceo','p.portas','p.fibraSpl','p.fibras','p.fpt','p.tubos','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
 });
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
