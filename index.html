@@ -219,6 +219,11 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .lmap{height:26px;padding:0 8px;font-size:12px}
 .flag.lg{background:#1565d8;transform:translate(-50%,55%)}
 .trow.flash{outline:2px solid var(--sel)}
+.trow.fz{position:relative;padding-left:30px}
+.grip{position:absolute;left:2px;top:0;bottom:0;width:26px;border:0;background:none;color:var(--mut);font:700 15px/1 system-ui,sans-serif;letter-spacing:-3px;cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.grip:hover{background:color-mix(in srgb,var(--acc) 12%,var(--bg));color:var(--acc)}
+.trow.drag{opacity:.95;box-shadow:0 6px 18px rgba(0,0,0,.28);outline:2px solid var(--acc);z-index:5;position:relative}
+.trow.ph{outline:2px dashed var(--acc);background:transparent}
 .prin{font-size:12px;font-weight:700;color:#fff;background:#0b4fa8;padding:2px 8px;border-radius:10px}
 .der2{background:color-mix(in srgb,#0b4fa8 7%,var(--bg))}
 .contb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;margin:0 0 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--sel) 60%,var(--line));background:color-mix(in srgb,var(--sel) 12%,var(--bg));font-size:14px}
@@ -818,7 +823,7 @@ function network(s){
  ${ORDER.map(t=>{let l=list.filter(i=>i.type===t);if(t==='cabo'){const seen=new Set();l=l.filter(c=>{if(seen.has(c.name))return false;seen.add(c.name);return true}).map(c=>multi(c)?lancesOf(c)[0]:c)}if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 23 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 24 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -971,7 +976,7 @@ function fusDest(it,x){const parts=[];
  return parts.length?`<span class="mut" style="grid-column:1/-1;font-size:13px">${parts.join(' &nbsp;|&nbsp; ')}</span>`:''}
 function endDot(c,f){if(!c||c.startsWith('spl:')||!+f)return '<i class="dot" style="visibility:hidden"></i>';return dot(fib(f,get(c)).hex)}
 function fusSec(it){const fu=it.props.fusoes;
- return `<div class="sec"><h3>Fusões ${it.type==='ceo'||isMix(it)?`<span class="mut">${fu.length}/${it.props.capacidade}</span>`:''}<button class="btn sm" data-a="addFus">+ Fusão</button></h3><div class="tbl">${fu.map((x,k)=>`<div class="trow"><select class="mini" data-fu="${k}" data-fe="a" data-fk="c">${endOpts(it,x.a.c)}</select><span>${endDot(x.a.c,x.a.f)}</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="c">${endOpts(it,x.b.c)}</select><button class="x" data-a="rmFus" data-k="${k}" aria-label="Remover">×</button><select class="mini" data-fu="${k}" data-fe="a" data-fk="f">${fibOpts(it,x.a.c,x.a.f)}</select><span style="text-align:center">→</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="f">${fibOpts(it,x.b.c,x.b.f)}</select><span>${endDot(x.b.c,x.b.f)}</span>${fusDest(it,x)}</div>`).join('')||'<p class="mut" style="margin:0">Nenhuma fusão. Cores das fibras no padrão ABNT (1 Verde, 2 Amarelo, 3 Branco, 4 Azul…).</p>'}</div>${passTxt(it)}</div>`}
+ return `<div class="sec"><h3>Fusões ${it.type==='ceo'||isMix(it)?`<span class="mut">${fu.length}/${it.props.capacidade}</span>`:''}<button class="btn sm" data-a="addFus">+ Fusão</button></h3><div class="tbl">${fu.map((x,k)=>`<div class="trow fz" data-row="${k}">${fu.length>1?`<button class="grip" type="button" data-grip="${k}" aria-label="Arrastar para mudar a ordem" title="Arraste para mudar a ordem">⋮⋮</button>`:''}<select class="mini" data-fu="${k}" data-fe="a" data-fk="c">${endOpts(it,x.a.c)}</select><span>${endDot(x.a.c,x.a.f)}</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="c">${endOpts(it,x.b.c)}</select><button class="x" data-a="rmFus" data-k="${k}" aria-label="Remover">×</button><select class="mini" data-fu="${k}" data-fe="a" data-fk="f">${fibOpts(it,x.a.c,x.a.f)}</select><span style="text-align:center">→</span><select class="mini" data-fu="${k}" data-fe="b" data-fk="f">${fibOpts(it,x.b.c,x.b.f)}</select><span>${endDot(x.b.c,x.b.f)}</span>${fusDest(it,x)}</div>`).join('')||'<p class="mut" style="margin:0">Nenhuma fusão. Cores das fibras no padrão ABNT (1 Verde, 2 Amarelo, 3 Branco, 4 Azul…).</p>'}</div>${passTxt(it)}</div>`}
 function passTxt(it){let h='';for(const c of linesAt(it.id).filter(l=>l.type==='cabo'&&l.to===it.id)){const nx=cfNext(c,it);if(!nx)continue;const u=[],k=[];
  for(let f=1;f<=+c.props.fibras;f++){const r=cfFate(c,f);if(r.use)u.push(f);else if(r.next&&r.sangria)k.push(f)}
  const nm=f=>`${dot(fib(f,c).hex)}F${f} ${esc(fib(f,c).txt.split(' · ').pop())}`;
@@ -1172,6 +1177,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('.psel');if(b){ma
 pb.addEventListener('submit',e=>{if(e.target.dataset.nota){e.preventDefault();const v=e.target.n.value.trim(),it=get(sel);if(v&&it){commit();(it.props.notas=it.props.notas||[]).push({t:Date.now(),txt:v});save();renderPanel()}return}
  if(e.target.id==='geoF'){e.preventDefault();const v=$('#geoQ').value.trim();if(v)geoSearch(v)}});
 $('#grab').addEventListener('click',()=>$('#panel').classList.toggle('min'));
+/* arrastar fusões para mudar a ordem (mouse e toque) */
+pb.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-grip]');if(!g)return;e.preventDefault();const it=get(sel);if(!it)return;
+ const row=g.closest('.trow'),list=row.parentElement,rows=()=>[...list.querySelectorAll('.trow.fz')],from=+row.dataset.row,sc=$('#panel');
+ const y0=e.clientY,s0=sc.scrollTop;let moved=false,auto=0,last=e;g.setPointerCapture(e.pointerId);row.classList.add('drag');
+ const move=ev=>{last=ev;const dy=ev.clientY-y0+(sc.scrollTop-s0);if(Math.abs(dy)>3)moved=true;row.style.transform=`translateY(${dy}px)`;
+  const pr=sc.getBoundingClientRect();auto=ev.clientY<pr.top+50?-8:ev.clientY>pr.bottom-50?8:0;
+  const mid=ev.clientY;for(const o of rows()){if(o===row)continue;const b=o.getBoundingClientRect();
+   if(mid>b.top&&mid<b.bottom){const before=mid<b.top+b.height/2;const ref=before?o:o.nextSibling;if(ref!==row&&ref!==row.nextSibling){const top0=row.getBoundingClientRect().top-(parseFloat(row.style.transform.slice(11))||0);list.insertBefore(row,ref);const top1=row.getBoundingClientRect().top-(parseFloat(row.style.transform.slice(11))||0);row.dataset.off=(+(row.dataset.off||0))+(top1-top0)}break}}
+  row.style.transform=`translateY(${dy-(+(row.dataset.off||0))}px)`};
+ const tick=setInterval(()=>{if(auto){sc.scrollTop+=auto;move(last)}},16);
+ const up=()=>{clearInterval(tick);g.removeEventListener('pointermove',move);g.removeEventListener('pointerup',up);g.removeEventListener('pointercancel',up);
+  row.classList.remove('drag');row.style.transform='';delete row.dataset.off;
+  const order=rows().map(o=>+o.dataset.row);if(!moved||order.every((v,i)=>v===i))return renderPanel();
+  commit();const fu=it.props.fusoes;it.props.fusoes=order.map(i=>fu[i]);save();renderPanel();const to=order.indexOf(from);toast(`Fusão movida para a posição ${to+1}`)};
+ g.addEventListener('pointermove',move);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)});
 
 /* ---------- GPS ---------- */
 function withGps(cb){if(gpsPos)return cb(gpsPos);if(!navigator.geolocation)return toast('GPS indisponível neste aparelho');toast('Buscando posição…');
