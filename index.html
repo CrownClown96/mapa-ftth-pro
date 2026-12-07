@@ -219,6 +219,11 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .lmap{height:26px;padding:0 8px;font-size:12px}
 .flag.lg{background:#1565d8;transform:translate(-50%,55%)}
 .trow.flash{outline:2px solid var(--sel)}
+.prin{font-size:12px;font-weight:700;color:#fff;background:#0b4fa8;padding:2px 8px;border-radius:10px}
+.der2{background:color-mix(in srgb,#0b4fa8 7%,var(--bg))}
+.contb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;margin:0 0 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--sel) 60%,var(--line));background:color-mix(in srgb,var(--sel) 12%,var(--bg));font-size:14px}
+.dban{margin:8px 12px 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#16a34a 10%,var(--bg));border:1px solid color-mix(in srgb,#16a34a 35%,var(--line));font-size:14px}
+.dban.b{background:color-mix(in srgb,#0b4fa8 8%,var(--bg));border-color:color-mix(in srgb,#0b4fa8 35%,var(--line))}
 .leg .arr{display:none}.leg .dst{grid-column:2/3}.leg .dst::before{content:'→';color:var(--mut);margin-right:2px}.leg>.via{justify-self:start}.leg .lmap{grid-row:1/3;grid-column:3}.leg .ln{grid-row:1/3}
 .bx{flex:none}.dst .sig{white-space:nowrap;font-size:13px;padding:1px 6px}
 .leg.der{grid-template-columns:minmax(0,1fr) auto}.leg.der .lmap{grid-column:2;grid-row:1/4}.leg.der>*:not(.lmap){grid-column:1}
@@ -718,11 +723,12 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
  const W=Math.max(680,box.clientWidth-8),RH=22,HH=28,G=16;
  const inFu=l=>fu.some(x=>x.a.c===l.id||x.b.c===l.id),dOk=l=>l.type==='cabo'||(l.type==='drop'&&(inFu(l)||(l.to===it.id&&get(l.from)?.type!=='cliente')));
  const ins=linesAt(it.id).filter(l=>l.to===it.id&&dOk(l)),outs=linesAt(it.id).filter(l=>l.from===it.id&&dOk(l));
- const used=(id)=>{const s=new Set();fu.forEach(x=>[x.a,x.b].forEach(e=>{if(e.c===id&&+e.f)s.add(+e.f)}));return [...s].sort((a,b)=>a-b)};
+ const PS=passAt(it).filter(x=>x.t==='sangria'),L2=legsOf(it),FD=it.type!=='ceo'?feedersOf(it):[];
+ const used=(id)=>{const s=new Set();fu.forEach(x=>[x.a,x.b].forEach(e=>{if(e.c===id&&+e.f)s.add(+e.f)}));PS.forEach(x=>{if(x.ci.id===id)s.add(x.ff);if(x.c.id===id)s.add(x.f)});return [...s].sort((a,b)=>a-b)};
  const presume=it.type==='cto'&&!fu.length&&ins.length&&sp.length;
  const pos={},links=[];let svg='';
  const dTo=(c,f)=>{const r=follow(c,f,it.id);if(!r.box)return '';const t=r.box.name+(r.ratio?' · '+r.ratio.split(' + ').pop():'');return ' <tspan class="dto">→ '+esc(t.length>22?t.slice(0,21)+'…':t)+'</tspan>'};
- const col=(list,x,side)=>{let y=20;const cw=side==='R'?270:190;for(const c of list){let fs=used(c.id);if(presume&&side==='L'&&c===ins[0]&&!fs.length)fs=[1];
+ const col=(list,x,side)=>{let y=20;const cw=side==='R'?270:190;for(const c of list){let fs=used(c.id);const fsp=c.type==='drop'?1:+p.fibraSpl||1;if(presume&&side==='L'&&c===ins[0]&&!fs.includes(fsp))fs=[...fs,fsp].sort((a,b)=>a-b);
    const h=HH+Math.max(1,fs.length)*RH+8,o=get(c.from===it.id?c.to:c.from);
    svg+=`<g><rect x="${x}" y="${y}" width="${cw}" height="${h}" rx="8" class="dc"/><rect x="${x}" y="${y}" width="${cw}" height="${HH}" rx="8" fill="${capColor(c.props.fibras)}"/><rect x="${x}" y="${y+HH-8}" width="${cw}" height="8" fill="${capColor(c.props.fibras)}"/>
    <text x="${x+10}" y="${y+19}" class="dh">${c.type==='drop'?'Drop ':''}${esc(c.name)} · ${c.props.fibras} FO</text>
@@ -734,11 +740,11 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
    y+=h+G+10}return y};
  const yL=col(ins,10,'L'),yR=col(outs,W-280,'R');
  // splitters no meio
- let y=20,ym=0;const cx=Math.round((200+W-280)/2)-60;
+ let y=20,ym=0;const cx=Math.round((200+W-280)/2)-60;PS.forEach(x=>{for(const k of [x.ci.id+':'+x.ff,x.c.id+':'+x.f])if(pos[k])y=Math.max(y,pos[k].y+30)});
  sp.forEach((r,k)=>{const n=+r.ratio.split(':')[1];let outsU=[];fu.forEach(x=>[x.a,x.b].forEach(e=>{if(e.c==='spl:'+k&&+e.f>0)outsU.push(+e.f)}));
   const portsMode=it.type==='cto'&&k===sp.length-1;if(portsMode||!outsU.length)outsU=Array.from({length:Math.min(n,it.type==='cto'?+p.portas:n,32)},(_,i)=>i+1);
   outsU=[...new Set(outsU)].sort((a,b)=>a-b);const h=Math.max(56,outsU.length*RH+16);
-  svg+=`<path d="M${cx} ${y} L${cx+120} ${y+10} L${cx+120} ${y+h-10} L${cx} ${y+h} Z" class="ds"/><text x="${cx+60}" y="${y+h/2-4}" class="dh2" text-anchor="middle">S${k+1}</text><text x="${cx+60}" y="${y+h/2+13}" class="dt" text-anchor="middle">${r.ratio}</text>`;
+  svg+=`<path d="M${cx} ${y} L${cx+120} ${y+10} L${cx+120} ${y+h-10} L${cx} ${y+h} Z" class="ds"/><text x="${cx+60}" y="${y+h/2-4}" class="dh2" text-anchor="middle">S${k+1}</text><text x="${cx+60}" y="${y+h/2+13}" class="dt" text-anchor="middle">${r.ratio}</text>${isPrin(r)?`<text x="${cx+60}" y="${y+h/2+28}" class="dm" text-anchor="middle" style="font-weight:700;fill:#0b4fa8">PRINCIPAL</text>`:''}`;
   pos['spl:'+k+':0']={x:cx,y:y+h/2,side:'M'};
   const q=SIG.spl[it.id+':'+k];if(q)svg+=`<text x="${cx+60}" y="${y-6}" class="dm" text-anchor="middle">${dbm(q.p)}</text>`;
   outsU.forEach((o,i)=>{const yy=y+16+i*RH;pos['spl:'+k+':'+o]={x:cx+120,y:yy,side:'S'};svg+=`<text x="${cx+114}" y="${yy+4}" class="dm" text-anchor="end">${o}</text>`;
@@ -747,11 +753,16 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
  ym=y;
  const P=(e,k)=>e.c&&(e.c.startsWith('spl:')?pos[e.c+':'+(+e.f)]:pos[e.c+':'+(+e.f)]);
  fu.forEach(x=>{const a=P(x.a),b=P(x.b);if(a&&b)links.push({a,b,hex:a.hex||b.hex||'#64748b'})});
- if(presume){const a=pos[ins[0].id+':1'],b=pos['spl:0:0'];if(a&&b)links.push({a,b,hex:a.hex,dash:1})}
+ if(presume){const a=pos[ins[0].id+':'+(ins[0].type==='drop'?1:+p.fibraSpl||1)],b=pos['spl:0:0'];if(a&&b)links.push({a,b,hex:a.hex,dash:1})}
+ const plab=[];PS.forEach(x=>{const a=pos[x.ci.id+':'+x.ff],b=pos[x.c.id+':'+x.f];if(a&&b){links.push({a,b,hex:a.hex||'#64748b',dash:1});plab.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2-5,t:'sangrada → '+(x.r.box?x.r.box.name:'?')})}});
  const H=Math.max(yL,yR,ym)+20;
  const curve=(a,b)=>{const dx=Math.max(60,Math.abs(b.x-a.x)/2),s1=a.x<=b.x?1:-1;return `M${a.x} ${a.y} C${a.x+s1*dx} ${a.y} ${b.x-s1*dx} ${b.y} ${b.x} ${b.y}`};
  const lk=links.map(l=>`<path d="${curve(l.a,l.b)}" class="dlo"/><path d="${curve(l.a,l.b)}" stroke="${l.hex}" class="dl" ${l.dash?'stroke-dasharray="6 5"':''}/>`).join('');
- box.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${lk}${svg}</svg>`+
+ const pl=plab.map(q=>`<text x="${q.x}" y="${q.y}" class="dm" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:700">${esc(q.t)}</text>`).join('');
+ const ban=FD.map(x=>`<div class="dban">Esta caixa pega o sinal na <b>${esc(x.A.name)}</b>${x.s?` · ${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}`:' · fusão direta'} · por ${x.r.l0?(isAS(x.r.l0)?'fibra AS '+esc(x.r.l0.name)+' F'+x.r.f0:'drop '+esc(x.r.l0.name)):'?'}${x.r.via.filter(v=>v.t==='sangria').length?' · sangrada em '+x.r.via.filter(v=>v.t==='sangria').map(v=>esc(v.box.name)).join(', '):''}</div>`).join('')
+  +L2.spl.filter(q=>isPrin(q.s)&&q.legs.some(g=>g.r&&g.r.box)).map(q=>`<div class="dban b"><b>${esc(splName(q.s,q.k))}</b> deriva o sinal para ${q.legs.filter(g=>g.r&&g.r.box).map(g=>`perna ${g.o} → <b>${esc(g.r.box.name)}</b>${g.r.ratio?' ('+esc(g.r.ratio.split(' + ').pop())+')':''}`).join(' · ')}</div>`).join('')
+  +(PS.length?`<div class="dban b">Passam sangradas aqui: ${PS.map(x=>`${esc(x.ci.name)} F${x.ff} → <b>${esc(x.r.box?x.r.box.name:'?')}</b> (sinal da ${esc(x.A.name)})`).join(' · ')}</div>`:'');
+ box.innerHTML=ban+`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${lk}${svg}${pl}</svg>`+
   `<p class="mut" style="margin:8px 12px">${W>box.clientWidth?'Arraste para o lado para ver o diagrama inteiro, ou deite o celular. ':''}Esquerda: cabos que chegam. Direita: cabos que saem. Linhas coloridas: fusões (cor da fibra). ${presume?'Linha tracejada: ligação presumida, sem fusão cadastrada.':''} ${!fu.length&&!presume?'Esta caixa ainda não tem fusões cadastradas.':''}</p>`}
 const lvl=v=>v>-8?['#d97706','alto demais (saturação)']:v>=-25?['#16a34a','bom']:v>=-27?['#d97706','limite']:['#dc2626','ruim'];
 const badge=v=>{const [c,t]=lvl(v);return `<span class="sig" style="--c:${c}"><b>${dbm(v)}</b> ${t}</span>`};
@@ -923,7 +934,7 @@ function detail(it){
   if(multi(it)){const ls=lancesOf(it);h+=`<div class="f"><label>Este cabo passa por ${ls.length-1} caixa${ls.length>2?'s':''} · total ${fmtM(ls.reduce((a,l)=>a+lenM(l),0))} com reserva</label>${ls.map(l=>`<button class="item ${l===it?'on':''}" data-sel="${esc(l.id)}"><span class="nm">Trecho ${esc(trecho(l))}</span><span class="ds">${fmtM(lenM(l))}${l===it?' · você está aqui':''}</span></button>`).join('')}<p class="mut" style="margin:4px 0 0">É o mesmo cabo e a mesma numeração de fibras. Nome, fibras e tubos alterados aqui valem para todos os trechos.</p></div>`}
   h+=`<p class="mut" style="margin:0 0 10px">Arraste os pontos brancos no mapa para ajustar o traçado.</p>`;
  }
- const extra=t==='cabo'?cfSec(it):'';
+ const extra=t==='cabo'?contBanner([it]).replace('<div class="contb">','<div class="sec"><div class="contb">').replace(/<\/div>$/,'</div></div>')+cfSec(it):'';
  h+=fld('obs','Observações',it.obs,'area')+`</div>`+extra;
  if(['cto','ceo','cliente'].includes(t))h+=sigSec(it);
  if(t==='cto'||t==='ceo')h+=splitSec(it)+fusSec(it);
@@ -936,7 +947,7 @@ function detail(it){
  return h;
 }
 function splitSec(it){const sp=it.props.splitters;
- return `<div class="sec"><h3>Splitters <button class="btn sm" data-a="addSpl">+ Splitter</button></h3><div class="tbl">${sp.map((s,k)=>`<div class="trow s"><select class="mini" data-sp="${k}" data-sk="ratio">${Object.keys(SPL).map(r=>`<option ${r===s.ratio?'selected':''}>${r}</option>`).join('')}</select><select class="mini" data-sp="${k}" data-sk="nivel">${['Primário','Secundário'].map(r=>`<option ${r===s.nivel?'selected':''}>${r}</option>`).join('')}</select><button class="x" data-a="rmSpl" data-k="${k}" aria-label="Remover">×</button><span class="mut" style="grid-column:1/-1">S${k+1} · perda típica ${SPL[s.ratio].toString().replace('.',',')} dB</span></div>`).join('')||'<p class="mut" style="margin:0">Nenhum splitter.</p>'}</div></div>`}
+ return `<div class="sec"><h3>Splitters <button class="btn sm" data-a="addSpl">+ Splitter</button></h3><div class="tbl">${sp.map((s,k)=>`<div class="trow s"><select class="mini" data-sp="${k}" data-sk="ratio">${Object.keys(SPL).map(r=>`<option ${r===s.ratio?'selected':''}>${r}</option>`).join('')}</select><select class="mini" data-sp="${k}" data-sk="nivel">${[['Primário','Principal (primário)'],['Secundário','Secundário (da CTO)']].map(([r,t])=>`<option value="${r}" ${r===s.nivel?'selected':''}>${t}</option>`).join('')}</select><button class="x" data-a="rmSpl" data-k="${k}" aria-label="Remover">×</button><span class="mut" style="grid-column:1/-1">S${k+1} · perda típica ${SPL[s.ratio].toString().replace('.',',')} dB</span></div>`).join('')||'<p class="mut" style="margin:0">Nenhum splitter.</p>'}</div></div>`}
 function endOpts(it,v){const ls=linesAt(it.id),others=db.items.filter(l=>isCab(l.type)&&!ls.includes(l));
  return `<option value="">—</option>`+it.props.splitters.map((s,k)=>`<option value="spl:${k}" ${v==='spl:'+k?'selected':''}>S${k+1} ${s.ratio}</option>`).join('')+ls.concat(others).map(l=>`<option value="${esc(l.id)}" ${v===l.id?'selected':''}>${esc(l.name)} (${l.props.fibras} FO)${multi(l)?(l.to===it.id?' chegando':l.from===it.id?' saindo':' · '+esc(trecho(l))):''}</option>`).join('')}
 function fibOpts(it,c,v){
@@ -967,10 +978,12 @@ function follow(l,f,fromId){const via=[],segs=[],l0=l,f0=+f;let g=0;f=+f;
   if(os.length){const o=os[0];
    if(o.c.startsWith('spl:')){const k=+o.c.slice(4);if(+o.f)return {box:B,via,segs,l0,f0,note:'chega numa saída de splitter'};return {box:B,k,ratio:(B.props.splitters[k]||{}).ratio,via,segs,l0,f0}}
    const l2=get(o.c);if(!l2)return {box:B,via,segs,l0,f0};
-   via.push({box:B,t:sib&&l2===sib?(+o.f===f?'emenda':'troca'):'deriv',c:l2,f:+o.f,ff:f});l=l2;f=+o.f;fromId=bid;continue}
+   via.push({box:B,t:sib&&l2===sib?(+o.f===f?'emenda':'troca'):'deriv',c:l2,f:+o.f,ff:f,ci:l});l=l2;f=+o.f;fromId=bid;continue}
   if(B.type==='cto'&&!fz.length&&(l.type==='drop'||f===(+B.props.fibraSpl||1)))return {box:B,k:-1,ratio:(B.props.splitters||[]).map(s=>s.ratio).join(' + '),via,segs,l0,f0,pres:true};
-  if(sib&&f<=+sib.props.fibras&&!fusWith(B,sib,f).length){via.push({box:B,t:'sangria'});l=sib;fromId=bid;continue}
-  return {box:B,via,segs,l0,f0,note:'chega sem fusão'}}
+  if(sib&&f<=+sib.props.fibras&&!fusWith(B,sib,f).length){via.push({box:B,t:'sangria',ci:l,c:sib,f,ff:f});l=sib;fromId=bid;continue}
+  if(!sib&&!os.length){const oth=linesAt(bid).filter(x=>x!==l&&x.type==='cabo'&&!segs.includes(x)&&f<=+x.props.fibras&&!fusWith(B,x,f).length&&(x.from===bid||!x.from));
+   if(oth.length===1){via.push({box:B,t:'sangria',ci:l,c:oth[0],f,ff:f,pres:true});l=oth[0];fromId=bid;continue}}
+  return {box:B,via,segs,l0,f0,f,note:B.type==='cto'&&!fz.length?`chega na F${f}, mas o splitter usa a F${+B.props.fibraSpl||1}`:'chega sem fusão',fixF:B.type==='cto'&&!fz.length&&(B.props.splitters||[]).length?f:0}}
  return {end:'?',via,segs,l0,f0}}
 const isAS=l=>l&&l.type==='cabo';
 function medHtml(r){const l=r.l0;if(!l)return '';const ff=isAS(l)?fib(r.f0,l):null;
@@ -983,7 +996,7 @@ function destHtml(r,opt={}){if(!r.box)return `<span class="dst none">${esc(r.end
  const q=t==='cto'?SIG.port[B.id]:r.k>=0?SIG.spl[B.id+':'+r.k]:null;
  const via=r.via.filter(v=>v.t!=='emenda'&&v.t!=='sangria').map(v=>v.t==='deriv'?`fusão em ${esc(v.box.name)} → ${esc(v.c.name)} F${v.f}`:`troca de fibra em ${esc(v.box.name)} (F${v.ff}→F${v.f})`);
  const pass=r.via.filter(v=>v.t==='sangria'||v.t==='emenda').map(v=>esc(v.box.name));
- return `<span class="dst"><button class="dname" data-sel="${esc(B.id)}" type="button"><i class="bx" style="background:${T[t].c}">${t==='derivacao'?'D':isMix(B)?'CE':T[t].ch}</i>${esc(B.name)}</button> <span class="mut">${t==='cto'&&sub.length?'':kind+(sub.length?' · ':'')}${sub.join(' · ')}${r.pres?' (presumido)':''}</span>${q?' '+badge(q.p):''}${pass.length||via.length?`<span class="mut vp">${pass.length?'passa por '+pass.join(', '):''}${pass.length&&via.length?' · ':''}${via.join(' · ')}</span>`:''}</span>`}
+ return `<span class="dst"><button class="dname" data-sel="${esc(B.id)}" type="button"><i class="bx" style="background:${T[t].c}">${t==='derivacao'?'D':isMix(B)?'CE':T[t].ch}</i>${esc(B.name)}</button> <span class="mut">${t==='cto'&&sub.length?'':kind+(sub.length?' · ':'')}${sub.join(' · ')}${r.pres?' (presumido)':''}</span>${r.fixF?`<button class="btn sm pri" data-a="useSplF" data-id="${esc(B.id)}" data-k="${r.fixF}" type="button">Usar F${r.fixF} no splitter da ${esc(B.name)}</button>`:''}${q?' '+badge(q.p):''}${pass.length||via.length?`<span class="mut vp">${pass.length?'passa por '+pass.join(', '):''}${pass.length&&via.length?' · ':''}${via.join(' · ')}</span>`:''}</span>`}
 /* tudo que sai da caixa: pernas dos splitters e fusões diretas (derivações) */
 function legsOf(B){const fu=B.props.fusoes||[],sp=B.props.splitters||[],out={spl:[],der:[]};
  const ends=(c,f)=>{const r=[];for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c===c&&+e.f===+f&&o.c)r.push(o);return r};
@@ -1009,6 +1022,17 @@ function legsOf(B){const fu=B.props.fusoes||[],sp=B.props.splitters||[],out={spl
 /* quem alimenta esta caixa (CEO/CTO de origem, splitter e perna) */
 function feedersOf(B){const r=[];for(const A of db.items){if(A===B||(A.type!=='ceo'&&A.type!=='cto'))continue;const L2=legsOf(A);
   L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r&&g.r.box===B)r.push({A,s,g,r:g.r})}));L2.der.forEach(d=>{if(d.r.box===B)r.push({A,d,r:d.r})})}return r}
+const isPrin=s=>s&&s.nivel==='Primário';
+const splName=(s,k)=>`S${k+1} ${s.ratio}${isPrin(s)?' principal':''}`;
+/* fibras que passam sangradas por esta caixa levando sinal adiante (de qualquer splitter da rede) */
+function passAt(B){const out=[],seen=new Set();for(const A of db.items){if(A===B||(A.type!=='ceo'&&A.type!=='cto'))continue;const L2=legsOf(A);
+  const add=(r,lab)=>{for(const v of r.via)if(v.box===B&&(v.t==='sangria'||v.t==='emenda'||v.t==='troca')){const k=v.ci.id+':'+v.ff;if(seen.has(k))continue;seen.add(k);out.push({A,lab,ci:v.ci,c:v.c,ff:v.ff,f:v.f,t:v.t,pres:v.pres,r})}};
+  L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r)add(g.r,`${splName(s.s,s.k)} · perna ${g.o}`)}));L2.der.forEach(d=>add(d.r,'fusão direta'))}return out}
+/* cabo que sai de uma caixa e na verdade continua o cabo que chega (mesmo cabo, fibras sangradas) */
+function contCand(l){if(!l||l.type!=='cabo'||cfPrev(l)||!l.from)return null;const B=get(l.from);if(!B||(B.type!=='cto'&&B.type!=='ceo'))return null;
+ const inc=db.items.filter(i=>i.type==='cabo'&&i!==l&&i.to===B.id&&baseName(i.name)!==baseName(l.name)&&!cfNext(i,B));return inc.length===1?inc[0]:null}
+function contBanner(ls){return ls.map(l=>{const p=contCand(l);return p?`<div class="contb"><span><b>${esc(l.name)}</b> continua o <b>${esc(p.name)}</b> que chega em ${esc(get(l.from).name)}? Se for o mesmo cabo, as fibras sem fusão passam sangradas.</span><button class="btn sm pri" data-a="contJoin" data-id="${esc(l.id)}">Sim, é o mesmo cabo</button></div>`:''}).join('')}
+function contJoin(l){const p=contCand(l);if(!p)return;commit();const ls=lancesOf(l);for(const x of ls){x.name=p.name;for(const k of ['fibras','fpt','tubos','modelo','tipo','ramal','lancamento'])x.props[k]=p.props[k]}save();renderAll();toast(`${ls.length>1?'Trechos unidos':'Unido'}: agora é o ${p.name}, passando por ${get(l.from).name}`)}
 let legView=null;const gLeg=L.layerGroup();
 function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem fusão. Cadastre a fibra que chega neste splitter.</span>`;
  if(x.spl!=null)return `Entrada ← saída ${x.o} do <b>S${x.spl+1}</b> ${esc((B.props.splitters[x.spl]||{}).ratio||'')} (cascata)`;
@@ -1016,16 +1040,17 @@ function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem 
 function legRow(B,s,g){const id=s.k+':'+g.o,on=legView&&legView.box===B.id&&legView.key===id;
  if(g.casc!=null)return `<div class="leg casc"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
  const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
-function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[];
- if(!L2.spl.length&&!L2.der.length&&!fd.length)return '';
- let h=`<div class="sec lig"><h3>Ligações desta caixa <button class="btn sm" data-a="legMap" data-k="all">Ver todas no mapa</button></h3><p class="mut" style="margin:-4px 0 8px">Para onde vai cada perna dos splitters e cada fusão.</p>`;
- if(fd.length)h+=fd.map(x=>`<div class="feed"><span class="mut">Alimentada por</span> <button class="dname" data-sel="${esc(x.A.id)}" type="button"><i class="bx" style="background:${T[x.A.type].c}">${isMix(x.A)?'CE':T[x.A.type].ch}</i>${esc(x.A.name)}</button> ${x.s?`<span class="via sp">S${x.s.k+1} ${esc(x.s.s.ratio)} · perna ${x.g.o}</span>`:`<span class="via">fusão direta (sem splitter)</span>`} por ${medHtml(x.r)}</div>`).join('');
+function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[],ps=passAt(it),cb=contBanner(linesAt(it.id).filter(l=>l.from===it.id));
+ if(!L2.spl.length&&!L2.der.length&&!fd.length&&!ps.length&&!cb)return '';
+ let h=`<div class="sec lig"><h3>Ligações desta caixa <button class="btn sm" data-a="legMap" data-k="all">Ver todas no mapa</button></h3><p class="mut" style="margin:-4px 0 8px">Para onde vai cada perna dos splitters e cada fusão.</p>`+cb;
+ if(fd.length)h+=fd.map(x=>`<div class="feed"><span class="mut">Alimentada por</span> <button class="dname" data-sel="${esc(x.A.id)}" type="button"><i class="bx" style="background:${T[x.A.type].c}">${isMix(x.A)?'CE':T[x.A.type].ch}</i>${esc(x.A.name)}</button> ${x.s?`<span class="via sp">${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}</span>`:`<span class="via">fusão direta (sem splitter)</span>`} por ${medHtml(x.r)}${x.r.fixF?`<span class="mut" style="flex-basis:100%">O sinal chega na F${x.r.fixF}, mas o splitter desta CTO está na F${+it.props.fibraSpl||1}.</span><button class="btn sm pri" data-a="useSplF" data-id="${esc(it.id)}" data-k="${x.r.fixF}" type="button">Usar F${x.r.fixF} no splitter</button>`:''}</div>`).join('');
  for(const s of L2.spl){const used=s.legs.filter(g=>g.r||g.casc!=null),free=s.legs.filter(g=>!g.r&&g.casc==null);
-  h+=`<div class="splc"><div class="sph"><span class="tri">S${s.k+1}</span><b>${esc(s.s.ratio)}</b><span class="mut">${esc(s.s.nivel||'')}</span><span class="mut" style="margin-left:auto">${s.ports?'atende as portas':`${used.length}/${s.n} pernas ligadas`}</span>${s.q?badge(s.q.p):''}</div>
-  <div class="spin">${srcHtml(s,it)}</div>${used.map(g=>legRow(it,s,g)).join('')}
+  h+=`<div class="splc"><div class="sph"><span class="tri">S${s.k+1}</span><b>${esc(s.s.ratio)}</b>${isPrin(s.s)?'<span class="prin">Splitter principal</span>':`<span class="mut">${esc(s.s.nivel||'')}</span>`}<span class="mut" style="margin-left:auto">${s.ports?'atende as portas':`${used.length}/${s.n} pernas ligadas`}</span>${s.q?badge(s.q.p):''}</div>
+  <div class="spin">${srcHtml(s,it)}</div>${isPrin(s.s)&&used.some(g=>g.r&&g.r.box)?`<div class="spin der2">Deriva o sinal para: ${used.filter(g=>g.r&&g.r.box).map(g=>`<b>${esc(g.r.box.name)}</b>${g.r.ratio?' ('+esc(g.r.ratio.split(' + ').pop())+')':''}`).join(', ')}</div>`:''}${used.map(g=>legRow(it,s,g)).join('')}
   ${free.length?(s.ports?`<div class="leg free"><span class="mut">Pernas ${rng(free.map(g=>g.o))} atendem as portas da CTO (${Object.values(it.props.ocup||{}).filter(Boolean).length}/${it.props.portas} usadas).</span></div>`:`<div class="leg free"><span class="mut">Livres:</span>${free.map(g=>`<button class="chip fr" data-a="legAdd" data-k="${s.k}:${g.o}" title="Ligar esta perna">${g.o} +</button>`).join('')}</div>`):''}</div>`}
  if(L2.der.length)h+=`<div class="splc"><div class="sph"><span class="tri der">F</span><b>Fusões diretas</b><span class="mut">fibra que segue sem passar por splitter</span></div>${L2.der.map((d,j)=>{const ff=isAS(d.i.l)?fib(d.i.f,d.i.l):null;const id='d:'+j,on=legView&&legView.box===it.id&&legView.key===id;
   return `<div class="leg der ${on?'on':''}"><span class="via ${isAS(d.i.l)?'as':'dr'}" style="justify-self:start">${ff?dot(ff.hex):''}${esc(d.i.l.name)} F${d.i.f} chega de ${esc(d.i.from?.name||'ponta')}</span><span class="arr">→</span>${medHtml(d.r)}<span class="arr">→</span>${destHtml(d.r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}">Mapa</button></div>`}).join('')}</div>`;
+ if(ps.length)h+=`<div class="splc"><div class="sph"><span class="tri der">↔</span><b>Passam sangradas aqui</b><span class="mut">fibra com sinal que atravessa esta caixa sem fusão</span></div>${ps.map(x=>{const ff=fib(x.ff,x.ci);return `<div class="leg der"><span class="via as" style="justify-self:start">${dot(ff.hex)}${esc(x.ci.name)} F${x.ff}${x.c!==x.ci&&x.c.name!==x.ci.name?' → '+esc(x.c.name)+' F'+x.f:''}</span><span class="mut">${x.t==='sangria'?'sangrada':x.t==='troca'?'fusão F'+x.ff+'→F'+x.f:'emenda'}${x.pres?' (presumida)':''} · sinal do <b>${esc(x.A.name)}</b> ${esc(x.lab)}</span>${destHtml(x.r)}</div>`}).join('')}</div>`;
  h+=`<p class="mut" style="margin:6px 0 0"><span class="via as" style="font-size:12px">Fibra AS</span> = fibra do cabo · <span class="via dr" style="font-size:12px">Drop</span> = cabo drop · toque no nome da caixa para abrir, ou em Mapa para ver o caminho.</p></div>`;
  return h}
 const rng=a=>{const o=[];for(let i=0;i<a.length;i++){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i+1?a[i]+'–'+a[j]:j===i+1?a[i]+', '+a[j]:''+a[i]);i=j}return o.join(', ')};
@@ -1093,13 +1118,15 @@ document.addEventListener('click',e=>{
   fdiag(){openFibDiag(it)},
   trace(){startTrace(it)},
   legMap(){const k=e.target.closest('[data-k]').dataset.k;legView=legView&&legView.box===it.id&&legView.key===k?null:{box:it.id,key:k};drawLegs();renderPanel();if(!legView)select(it.id,true)},
+  useSplF(){const el=e.target.closest('[data-k]'),B=get(el.dataset.id);if(!B)return;commit();B.props.fibraSpl=+el.dataset.k;save();renderAll();toast(`${B.name}: splitter agora alimentado pela F${el.dataset.k}`)},
+  contJoin(){const l=get(e.target.closest('[data-id]').dataset.id);contJoin(l)},
   legAdd(){const [k,o]=e.target.closest('[data-k]').dataset.k.split(':').map(Number);commit();it.props.fusoes.push({a:{c:'spl:'+k,f:o},b:{c:'',f:0}});save();renderAll();const r=[...pb.querySelectorAll('.trow:not(.s)')].pop();if(r){r.scrollIntoView({block:'center'});r.classList.add('flash')}toast(`Perna ${o} do S${k+1}: escolha o cabo (fibra AS) ou o drop e a fibra na nova fusão`)},
   untrace(){trace=null;drawTrace();renderPanel()},
   here(){withGps(p=>{commit();moveNode(it,p[0],p[1]);save();renderAll();map.setView(p,19);toast('Posição atualizada pelo GPS')})},
   del(){if(armed!=='del'){armed='del';return renderPanel()}commit();db.items=db.items.filter(i=>i!==it);
    for(const l of db.items){if(l.from===it.id)l.from=null;if(l.to===it.id)l.to=null;if(l.props.ocup)for(const k in l.props.ocup)if(l.props.ocup[k]===it.id)delete l.props.ocup[k]}
    sel=null;armed=null;save();renderAll();toast(`${it.name} excluído · use Desfazer se foi sem querer`)},
-  addSpl(){commit();it.props.splitters.push({ratio:'1:8',nivel:it.type==='ceo'?'Primário':'Secundário'});save();renderPanel()},
+  addSpl(){commit();it.props.splitters.push({ratio:'1:8',nivel:it.type==='ceo'||(isMix(it)&&!it.props.splitters.length)?'Primário':'Secundário'});save();renderPanel()},
   rmSpl(){commit();it.props.splitters.splice(+e.target.dataset.k,1);save();renderPanel()},
   addFus(){commit();const ls=linesAt(it.id);const inn=ls.find(l=>l.to===it.id&&l.type==='cabo');it.props.fusoes.push({a:{c:inn?inn.id:'',f:1},b:{c:'',f:0}});save();renderPanel()},
   rmFus(){commit();it.props.fusoes.splice(+e.target.dataset.k,1);save();renderPanel()},
