@@ -818,7 +818,7 @@ function network(s){
  ${ORDER.map(t=>{let l=list.filter(i=>i.type===t);if(t==='cabo'){const seen=new Set();l=l.filter(c=>{if(seen.has(c.name))return false;seen.add(c.name);return true}).map(c=>multi(c)?lancesOf(c)[0]:c)}if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 23 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -952,8 +952,14 @@ function detail(it){
 }
 function splitSec(it){const sp=it.props.splitters;
  return `<div class="sec"><h3>Splitters <button class="btn sm" data-a="addSpl">+ Splitter</button></h3><div class="tbl">${sp.map((s,k)=>`<div class="trow s"><select class="mini" data-sp="${k}" data-sk="ratio">${Object.keys(SPL).map(r=>`<option ${r===s.ratio?'selected':''}>${r}</option>`).join('')}</select><select class="mini" data-sp="${k}" data-sk="nivel">${[['Primário','Principal (primário)'],['Secundário','Secundário (da CTO)']].map(([r,t])=>`<option value="${r}" ${r===s.nivel?'selected':''}>${t}</option>`).join('')}</select><button class="x" data-a="rmSpl" data-k="${k}" aria-label="Remover">×</button><span class="mut" style="grid-column:1/-1">S${k+1} · perda típica ${SPL[s.ratio].toString().replace('.',',')} dB</span></div>`).join('')||'<p class="mut" style="margin:0">Nenhum splitter.</p>'}</div></div>`}
-function endOpts(it,v){const ls=linesAt(it.id),others=db.items.filter(l=>isCab(l.type)&&!ls.includes(l));
- return `<option value="">—</option>`+it.props.splitters.map((s,k)=>`<option value="spl:${k}" ${v==='spl:'+k?'selected':''}>S${k+1} ${s.ratio}</option>`).join('')+ls.concat(others).map(l=>`<option value="${esc(l.id)}" ${v===l.id?'selected':''}>${esc(l.name)} (${l.props.fibras} FO)${multi(l)?(l.to===it.id?' chegando':l.from===it.id?' saindo':' · '+esc(trecho(l))):''}</option>`).join('')}
+function endOpts(it,v){const ls=linesAt(it.id),far=l=>get(l.from===it.id?l.to:l.from);
+ const lab=l=>{const o=far(l),r=l.from===it.id&&l.to!==it.id?'vai para':l.to===it.id&&l.from!==it.id?'vem de':'liga';return `${esc(l.name)} · ${r} ${esc(o?o.name:'ponta solta')}`};
+ const opt=(val,t)=>`<option value="${esc(val)}" ${v===val?'selected':''}>${t}</option>`;
+ const sp=it.props.splitters.map((s,k)=>opt('spl:'+k,`Splitter S${k+1} ${s.ratio}${isPrin(s)?' (principal)':''}`)).join('');
+ const cab=ls.filter(l=>l.type==='cabo').map(l=>opt(l.id,`${lab(l)} (${l.props.fibras} FO)`)).join('');
+ const dr=ls.filter(l=>l.type==='drop').map(l=>opt(l.id,lab(l))).join('');
+ const cur=v&&!v.startsWith('spl:')&&get(v)&&!ls.includes(get(v))?opt(v,`${esc(get(v).name)} · ${esc(trecho(get(v)))} (fora desta caixa)`):'';
+ return `<option value="">— escolher —</option>${sp?`<optgroup label="Splitters desta caixa">${sp}</optgroup>`:''}${cab?`<optgroup label="Cabos (fibra AS) desta caixa">${cab}</optgroup>`:''}${dr?`<optgroup label="Drops desta caixa">${dr}</optgroup>`:''}${cur?`<optgroup label="Outro">${cur}</optgroup>`:''}`}
 function fibOpts(it,c,v){
  if(!c)return '<option value="0">—</option>';
  if(c.startsWith('spl:')){const s=it.props.splitters[+c.slice(4)];const n=s?+s.ratio.split(':')[1]:0;return `<option value="0" ${!+v?'selected':''}>Entrada</option>`+Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>Saída ${i+1}</option>`).join('')}
@@ -1056,7 +1062,7 @@ function contJoin(B){const q=contPair(B);if(!q)return false;commit();
 let legView=null;const gLeg=L.layerGroup();
 function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem fusão. Cadastre a fibra que chega neste splitter.</span>`;
  if(x.spl!=null)return `Entrada ← saída ${x.o} do <b>S${x.spl+1}</b> ${esc((B.props.splitters[x.spl]||{}).ratio||'')} (cascata)`;
- const ff=isAS(x.l)?fib(x.f,x.l):null;return `Entrada ← ${isAS(x.l)?`<span class="via as">${dot(ff.hex)}${esc(x.l.name)} F${x.f} ${esc(ff.txt.split(' · ').pop())}</span>`:`<span class="via dr">Drop ${esc(x.l.name)}</span>`} ${(()=>{const o=B.type==='cto'?sigOrigin(B):null;return o&&o.A!==x.from&&!o.pop?`sinal da <b>${esc(o.A.name)}</b>${o.pass.length?' · passa sangrada por '+o.pass.map(b=>esc(b.name)).join(', '):''}`:`vem de <b>${esc(x.from?.name||'ponta solta')}</b>`})()}${x.pres?' <span class="mut">(presumida)</span>':''}`}
+ const ff=isAS(x.l)?fib(x.f,x.l):null;return `Entrada ← ${isAS(x.l)?`<span class="via as">${dot(ff.hex)}${esc(x.l.name)} F${x.f} ${esc(ff.txt.split(' · ').pop())}</span>`:`<span class="via dr">Drop ${esc(x.l.name)}</span>`} ${(()=>{const fq=B.type==='cto'?feedersOf(B)[0]:null,o=fq?{A:fq.A,pass:fq.r.via.filter(v=>v.t==='sangria'||v.t==='emenda').map(v=>v.box)}:B.type==='cto'?sigOrigin(B):null;return o&&o.A!==x.from&&!o.pop?`sinal da <b>${esc(o.A.name)}</b>${o.pass.length?' · passa sangrada por '+o.pass.map(b=>esc(b.name)).join(', '):''}`:`vem de <b>${esc(x.from?.name||'ponta solta')}</b>`})()}${x.pres?' <span class="mut">(presumida)</span>':''}`}
 function legRow(B,s,g){const id=s.k+':'+g.o,on=legView&&legView.box===B.id&&legView.key===id;
  if(g.casc!=null)return `<div class="leg casc"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
  const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
@@ -1244,7 +1250,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(nul
  if(e.key==='Enter'&&draft&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))finishLine()});
 fit();renderAll();
 if(window.innerWidth>760)$('#panel').classList.remove('min');
-if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});let rl=false;if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload()}})}
 }
 </script>
 </body>
