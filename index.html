@@ -710,7 +710,7 @@ function fibViewText(){const v=fibView,c=get(v.c),f=v.f,ff=fib(f,c);if(v.full)re
 let trace=null;const gTrace=L.layerGroup();
 function recOf(it){return it.type==='cto'?(SIG.port[it.id]||SIG.box[it.id]):it.type==='cliente'?SIG.cli[it.id]:SIG.box[it.id]}
 function traceSteps(r){const a=[];for(let n=r.tr;n;n=n.prev)a.unshift(n);return a}
-function startTrace(it){const r=recOf(it);if(!r)return toast('Sem caminho até um POP para rastrear');trace={id:it.id,r};drawTrace();renderPanel();$('#panel').scrollTop=0;
+function startTrace(it){const r=recOf(it);if(!r){$('#panel').classList.remove('min');return toast('Sem caminho até um POP. Veja em "Sinal estimado" onde o caminho está interrompido.')}trace={id:it.id,r};drawTrace();renderPanel();$('#panel').scrollTop=0;
  const b=L.latLngBounds([]);traceSteps(r).forEach(n=>{const c=n.c&&get(n.c);if(c)c.coords.forEach(x=>b.extend(x))});if(b.isValid())map.fitBounds(b,{padding:[50,50],paddingBottomRight:[50,50+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18})}
 function drawTrace(){gTrace.clearLayers();if(!trace)return gTrace.remove();gTrace.addTo(map);
  for(const n of traceSteps(trace.r)){const c=n.c&&get(n.c);if(!c)continue;
@@ -806,9 +806,11 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
 const lvl=v=>v>-8?['#d97706','alto demais (saturação)']:v>=-25?['#16a34a','bom']:v>=-27?['#d97706','limite']:['#dc2626','ruim'];
 const badge=v=>{const [c,t]=lvl(v);return `<span class="sig" style="--c:${c}"><b>${dbm(v)}</b> ${t}</span>`};
 function sigInfo(r){if(!r)return '';const c=get(r.c);return `Vem do ${esc(r.pop)} por ${esc(c?.name||'?')}${c&&c.type==='cabo'?` fibra ${r.f} (${fib(r.f,c).txt})`:''} · ${fmtM(r.dist)} de cabo · ${r.fus} fus${r.fus===1?'ão':'ões'} · ${r.spl} splitter${r.spl===1?'':'s'}${r.spl?` (${r.sl.toFixed(1).replace('.',',')} dB)`:''}`}
+function brokenHint(it){const seen=new Set(),out=[];for(const l of linesAt(it.id).filter(x=>x.type==='cabo'))for(const t of lancesOf(l)){if(seen.has(t.id))continue;seen.add(t.id);if(!t.from||!t.to||!get(t.from)||!get(t.to))out.push(t)}
+ return out.length?`<div class="contb" style="display:block"><b>O caminho está interrompido:</b> ${out.map(t=>`<button class="dname" data-sel="${esc(t.id)}" type="button">${esc(t.name)} · trecho ${esc(trecho(t))}</button>`).join(', ')} tem ponta solta (não liga em nenhuma caixa). Abra o trecho e use <b>Estender traçado</b> até a caixa, ou arraste a ponta para cima dela.</div>`:''}
 function sigSec(it){const t=it.type;let h='<div class="sec"><h3>Sinal estimado</h3>';
  const r=t==='cto'?(SIG.port[it.id]||SIG.box[it.id]):t==='cliente'?SIG.cli[it.id]:SIG.box[it.id];
- if(!r)return h+`<p class="mut" style="margin:0">Sem caminho até um POP. Ligue os cabos até o POP (e cadastre as fusões) para calcular.</p></div>`;
+ if(!r)return h+brokenHint(it)+`<p class="mut" style="margin:0">Sem caminho até um POP. Ligue os cabos até o POP (e cadastre as fusões) para calcular.</p></div>`;
  if(t==='cto'&&SIG.port[it.id])h+=`<p style="margin:0 0 6px">Nas portas da CTO: ${badge(r.p)}</p>`;
  else if(t==='cliente')h+=`<p style="margin:0 0 6px">Na ONU do cliente: ${badge(r.p)}</p>`;
  else h+=`<p style="margin:0 0 6px">Chegando na caixa (melhor fibra): <b>${dbm(r.p)}</b></p>`;
@@ -853,7 +855,7 @@ function network(s){
  ${ORDER.map(t=>{let l=list.filter(i=>i.type===t);if(t==='cabo'){const seen=new Set();l=l.filter(c=>{if(seen.has(c.name))return false;seen.add(c.name);return true}).map(c=>multi(c)?lancesOf(c)[0]:c)}if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 25 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 26 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1298,7 +1300,18 @@ function fixFusRefs(){let ch=0;for(const B of db.items){const fu=B.props&&B.prop
   for(const x of fu)for(const e of [x.a,x.b]){if(!e.c||e.c.startsWith('spl:'))continue;const l=get(e.c);if(!l||l.type!=='cabo'||l.from===B.id||l.to===B.id)continue;
    const m=db.items.filter(i=>i.type==='cabo'&&baseName(i.name)===baseName(l.name)&&(i.from===B.id||i.to===B.id));if(m.length===1){e.c=m[0].id;ch++}}}
  if(ch)save();return ch}
-function renderAll(){fixFusRefs();calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}drawLegs();if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
+/* conserta cabos partidos: ponta solta em cima de uma caixa passa a ligar nela; dois trechos do mesmo cabo com pontas soltas no mesmo lugar viram um só */
+function repairCabos(){let ch=0;const D=(a,b)=>L.latLng(a).distanceTo(L.latLng(b)),bx=db.items.filter(i=>['pop','ceo','cto','derivacao','cliente'].includes(i.type));
+ for(const l of db.items.filter(i=>isCab(i.type))){for(const [end,k] of [['from',0],['to',l.coords.length-1]]){if(l[end]&&get(l[end]))continue;const p=l.coords[k];
+   const b=bx.find(x=>D(p,[x.lat,x.lng])<5&&x.id!==(end==='from'?l.to:l.from));if(b){l[end]=b.id;l.coords[k]=[b.lat,b.lng];ch++}}}
+ for(let g=0;g<200;g++){let done=false;const cs=db.items.filter(i=>i.type==='cabo');
+  for(const a of cs){for(const b of cs){if(a===b||baseName(a.name)!==baseName(b.name))continue;
+    if(!a.to&&!b.from&&D(a.coords[a.coords.length-1],b.coords[0])<5){}else if(!a.to&&!b.to&&D(a.coords[a.coords.length-1],b.coords[b.coords.length-1])<5){b.coords.reverse();[b.from,b.to]=[b.to,b.from]}else continue;
+    a.coords=[...a.coords,...b.coords.slice(1)];a.to=b.to;a.props.reserva=(+a.props.reserva||0)+(+b.props.reserva||0);
+    for(const x of db.items){for(const f of (x.props&&x.props.fusoes)||[])for(const e of [f.a,f.b])if(e.c===b.id)e.c=a.id;if(x.type==='reserva'&&x.props.cabo===b.id)x.props.cabo=a.id}
+    db.items=db.items.filter(i=>i!==b);ch++;done=true;break}if(done)break}if(!done)break}
+ if(ch)save();return ch}
+function renderAll(){repairCabos();fixFusRefs();calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}drawLegs();if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(null);else if(sel){sel=null;renderAll()}}
  if(e.key==='Enter'&&draft&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))finishLine()});
 fit();renderAll();
