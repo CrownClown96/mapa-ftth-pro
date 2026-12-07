@@ -123,7 +123,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .pfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 .chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .chip.oc{background:color-mix(in srgb,#dc2626 15%,var(--bg));color:#dc2626}.chip.fr{background:color-mix(in srgb,#16a34a 15%,var(--bg));color:#16a34a}
-.cfrow{display:flex;gap:6px;align-items:stretch}.cfrow .item.cf{flex:1;min-width:0;flex-wrap:wrap;row-gap:2px}.cfrow .item.cf .ds{flex-basis:100%;text-align:left;padding-left:24px;font-size:13px}.cfrow .item.cf .ds:empty{display:none}.cfrow .cfx{flex:none;font-size:11px;line-height:1.15;padding:4px 8px}.vbtn{border:0;cursor:pointer;font-family:inherit}.vbtn .vfull{margin-left:2px;opacity:.8}.vbtn:hover{filter:brightness(.95)}.item.cf{padding:6px}.item.cf .ds{white-space:normal;text-align:right}
+.tgrp{display:flex;align-items:center;gap:6px}.tgrp .btn{margin-left:auto}.tchain{margin:4px 0 0;padding:0;list-style:none}.tchain li{padding:6px 0;border-top:1px solid var(--line,#e2e8f0);font-size:13px;line-height:1.5}.tchain li.idle{opacity:.6}.tchain .tf{border:0;background:none;padding:0 4px 0 0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px}.tchain .arr2{color:var(--mut)}.cfrow{display:flex;gap:6px;align-items:stretch}.cfrow .item.cf{flex:1;min-width:0;flex-wrap:wrap;row-gap:2px}.cfrow .item.cf .ds{flex-basis:100%;text-align:left;padding-left:24px;font-size:13px}.cfrow .item.cf .ds:empty{display:none}.cfrow .cfx{flex:none;font-size:11px;line-height:1.15;padding:4px 8px}.vbtn{border:0;cursor:pointer;font-family:inherit}.vbtn .vfull{margin-left:2px;opacity:.8}.vbtn:hover{filter:brightness(.95)}.item.cf{padding:6px}.item.cf .ds{white-space:normal;text-align:right}
 .fv{background:var(--soft);border-radius:8px;padding:10px;margin:0 0 10px;font-size:14px}
 .flag{position:absolute;transform:translate(-50%,70%);background:#16a34a;color:#fff;font:700 12px system-ui,sans-serif;padding:3px 8px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .lq{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -663,9 +663,9 @@ function cfStatus(c,f){const w=cfWalk(c,f);let st={occ:!!w.r.use,dest:w.r.use||'
  st.lit=st.occ;return st}
 function cfSec(c){const n=+c.props.fibras,fpt=+c.props.fpt||12;let free=0,rows='';
  for(let f=1;f<=n;f++){const st=cfStatus(c,f),ff=fib(f,c);if(!st.occ)free++;
-  if((f-1)%fpt===0&&n>fpt)rows+=`<div class="grp">${ff.th?`<i class="dot" style="background:${ff.th}"></i> `:''}${esc(ff.txt.split(' · ')[0])}</div>`;
+  if((f-1)%fpt===0)rows+=n>fpt?`<div class="grp tgrp">${ff.th?`<i class="dot" style="background:${ff.th}"></i> `:''}${esc(ff.txt.split(' · ')[0])}<button class="btn sm" data-a="cfTube" data-k="${(f-1)/fpt}" type="button">Tubo completo</button></div>`:`<div class="grp tgrp">Todas as fibras<button class="btn sm" data-a="cfTube" data-k="0" type="button">Ver todas completas</button></div>`;
   rows+=`<div class="cfrow"><button class="item cf" data-a="cfMap" data-k="${f}">${dot(ff.hex)}<span class="nm">F${f}</span><span class="mut" style="font-size:13px">${esc(ff.txt.split(' · ').pop())}</span><span class="chip ${st.occ?'oc':'fr'}">${st.occ?(st.tipo||'Ocupada'):'Livre'}</span><span class="ds">${st.occ?esc(st.dest?'→ '+st.dest:''):''}</span></button><button class="btn sm cfx" data-a="cfFullK" data-k="${f}" type="button" title="Mostrar a fibra completa">Fibra<br>completa</button></div>`}
- return `<div class="sec"><h3>${multi(c)?'Fibras no trecho '+esc(trecho(c)):'Fibras deste cabo'} <span class="mut">${free} livre${free===1?'':'s'} de ${n}</span></h3><p class="mut" style="margin:0 0 6px">Toque numa fibra para ver onde ela está ocupada e livre. Use <b>Fibra completa</b> para ver tudo o que está ligado nela, em todos os trechos.</p>${fibView&&fibView.c===c.id?fibViewText():''}${rows}</div>`}
+ return `<div class="sec"><h3>${multi(c)?'Fibras no trecho '+esc(trecho(c)):'Fibras deste cabo'} <span class="mut">${free} livre${free===1?'':'s'} de ${n}</span></h3><p class="mut" style="margin:0 0 6px">Toque numa fibra para ver onde ela está ocupada e livre. Use <b>Fibra completa</b> para ver tudo o que está ligado nela, em todos os trechos, ou <b>Tubo completo</b> para ver todas as fibras do tubo de uma vez.</p>${fibView&&fibView.c===c.id?fibViewText():''}${rows}</div>`}
 let fibView=null;const gFib=L.layerGroup();
 function lancesOf(c){const b=baseName(c.name);const all=db.items.filter(i=>i.type==='cabo'&&baseName(i.name)===b);
  /* em ordem: do começo do cabo até o fim */
@@ -676,6 +676,11 @@ const multi=l=>l.type==='cabo'&&db.items.some(i=>i!==l&&i.type==='cabo'&&i.name=
 function showFib(c,f){fibView={c:c.id,f,list:lancesOf(c).map(l=>({l,st:cfStatus(l,f)}))};drawFib();renderPanel();
  const b=L.latLngBounds([]);fibView.list.forEach(x=>x.l.coords.forEach(p=>b.extend(p)));if(b.isValid())map.fitBounds(b,{padding:[50,50],paddingBottomRight:[50,50+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18})}
 function drawFib(){gFib.clearLayers();if(!fibView)return gFib.remove();gFib.addTo(map);
+ if(fibView.tube!=null){if(!map.getPane('legPane'))map.createPane('legPane').style.zIndex=450;const c=get(fibView.c),bn=baseName(c.name),ends={},drawn=new Set();
+  tubeFibs(c,fibView.tube).forEach(f=>{const F=fullFiber(c,f),ff=fib(f,c);F.segs.forEach(l=>{const own=baseName(l.name)===bn,key=own?l.id:l.id+':'+f;if(drawn.has(key))return;drawn.add(key);
+    L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:own?10:8,opacity:.9,interactive:false}).addTo(gFib);L.polyline(l.coords,{pane:'legPane',color:own?'#1565d8':ff.hex,weight:own?6:4,dashArray:isAS(l)?null:'7 6',interactive:false}).addTo(gFib)});
+   for(const r of [F.up,F.dn])if(r.box&&r.box.lat!=null)(ends[r.box.id]=ends[r.box.id]||{b:r.box,f:[]}).f.push(f)});
+  Object.values(ends).forEach(({b,f})=>L.marker([b.lat,b.lng],{interactive:false,zIndexOffset:5000,icon:L.divIcon({className:'',html:`<div class="flag lg">${esc(b.name)}: F${f.length>4?f.slice(0,4).join(', F')+'…':f.join(', F')}</div>`,iconSize:[0,0]})}).addTo(gFib));return}
  if(fibView.full){if(!map.getPane('legPane'))map.createPane('legPane').style.zIndex=450;const F=fullFiber(get(fibView.c),fibView.f);
   F.segs.forEach(l=>{L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(gFib);L.polyline(l.coords,{pane:'legPane',color:l.id===fibView.c?'#f59e0b':'#1565d8',weight:6,dashArray:isAS(l)?null:'7 6',interactive:false}).addTo(gFib)});
   for(const [r,t] of [[F.up,'origem'],[F.dn,'destino']])if(r.box&&r.box.lat!=null)L.marker([r.box.lat,r.box.lng],{interactive:false,zIndexOffset:5000,icon:L.divIcon({className:'',html:`<div class="flag lg">${t}: ${esc(r.box.name)}</div>`,iconSize:[0,0]})}).addTo(gFib);
@@ -703,7 +708,20 @@ function fullText(c,f){const F=fullFiber(c,f);let rows='';
  const tot=F.segs.reduce((a,l)=>a+lenM(l),0);
  return `<div class="fv full"><div class="row"><b>Fibra completa</b><span class="mut">${F.segs.length} trecho${F.segs.length>1?'s':''} · ${fmtM(tot)}</span><button class="btn sm" data-a="cfFullOff" style="margin-left:auto">Fechar</button></div>
  <div class="fend"><span class="mut">Origem</span> ${endTxt(F.up,true,F.segs[0],F.fs[0])}</div><ol class="fchain">${rows}</ol><div class="fend"><span class="mut">Destino</span> ${endTxt(F.dn,false,F.segs[F.segs.length-1],F.fs[F.fs.length-1])}</div></div>`}
-function fibViewText(){const v=fibView,c=get(v.c),f=v.f,ff=fib(f,c);if(v.full)return fullText(c,f);
+function tubeFibs(c,t){const n=+c.props.fibras,fpt=+c.props.fpt||12,a=[];for(let f=t*fpt+1;f<=Math.min(n,(t+1)*fpt);f++)a.push(f);return a}
+function endShort(r,lastSeg,lastF){if(!r.box)return '<span class="mut">ponta solta</span>';const B=r.box;let d='';
+ if(B.type==='pop'){const pt=lastSeg?portOf(B,lastSeg.id+':'+lastF):null,pf=lastSeg?popFibInfo(lastSeg,lastF):null;d=pt?'OLT '+pt.lab:pf&&pf.tipo?pf.tipo:''}
+ else if(r.outK!=null){const sp=(B.props.splitters||[])[r.outK];d=(sp?splName(sp,r.outK):'splitter')+' · perna '+r.outO}
+ else if(r.ratio)d=r.k>=0?splName(B.props.splitters[r.k],r.k):'splitter '+r.ratio;
+ else if(B.type==='cliente')d='cliente';
+ return `<b>${esc(B.name)}</b>${d?` <span class="mut">${esc(d)}</span>`:''}`}
+function tubeText(c,t){const fs=tubeFibs(c,t),f0=fib(fs[0],c),n=+c.props.fibras,fpt=+c.props.fpt||12;let rows='',used=0;
+ fs.forEach(f=>{const F=fullFiber(c,f),ff=fib(f,c),idle=!F.boxes.length&&!F.up.ratio&&F.up.outK==null&&!F.dn.ratio&&F.dn.outK==null&&!(F.up.box&&F.up.box.type==='pop'&&endShort(F.up,F.segs[0],F.fs[0]).includes('OLT'));if(!idle)used++;
+  const pass=F.boxes.length?`<span class="mut"> · passa por ${F.boxes.map(v=>esc(v.box.name)).join(', ')}</span>`:'';
+  rows+=`<li class="${idle?'idle':''}"><button class="tf" data-a="cfFullK" data-k="${f}" type="button">${dot(ff.hex)}<b>F${f}</b> <span class="mut">${esc(ff.txt.split(' · ').pop())}</span></button> ${endShort(F.up,F.segs[0],F.fs[0])} <span class="arr2">→</span> ${endShort(F.dn,F.segs[F.segs.length-1],F.fs[F.fs.length-1])}${pass}</li>`});
+ const nm=n>fpt?esc(f0.txt.split(' · ')[0]):'Todas as fibras';
+ return `<div class="fv full"><div class="row"><b>${nm} completo</b><span class="mut">${fs.length} fibras · ${used} com ligação</span><button class="btn sm" data-a="cfClose" style="margin-left:auto">Fechar</button></div><p class="mut" style="margin:6px 0">De onde vem → para onde vai cada fibra, atravessando todos os trechos. Toque numa fibra para ver o caminho dela em detalhe.</p><ol class="tchain">${rows}</ol></div>`}
+function fibViewText(){const v=fibView,c=get(v.c);if(v.tube!=null)return tubeText(c,v.tube);const f=v.f,ff=fib(f,c);if(v.full)return fullText(c,f);
  const parts=v.list.map(({l,st})=>`<li>Trecho <b>${esc(trecho(l))}</b>: ${st.occ?`<span style="color:#dc2626">ocupada</span>${st.dest?' → '+esc(st.dest):''}`:'<span style="color:#16a34a">livre</span>'}</li>`).join('');
  const firstFree=v.list.find(({l,st})=>!st.occ&&v.list.some(x=>x.st.occ&&x.l.to===l.from));
  return `<div class="fv"><div class="row">${dot(ff.hex)}<b>F${f} ${esc(ff.txt)}</b><button class="btn sm" data-a="cfClose" style="margin-left:auto">Fechar</button></div><button class="btn sm pri" data-a="cfFull" style="margin:8px 0 2px">Mostrar a fibra completa (tudo conectado nela)</button>${firstFree?`<p style="margin:6px 0">Ocupada até <b>${esc(get(firstFree.l.from)?.name||'')}</b> e livre a partir dela.</p>`:''}<ul style="margin:4px 0 0;padding-left:18px">${parts}</ul></div>`}
@@ -855,7 +873,7 @@ function network(s){
  ${ORDER.map(t=>{let l=list.filter(i=>i.type===t);if(t==='cabo'){const seen=new Set();l=l.filter(c=>{if(seen.has(c.name))return false;seen.add(c.name);return true}).map(c=>multi(c)?lancesOf(c)[0]:c)}if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 27 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 28 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1181,6 +1199,7 @@ document.addEventListener('click',e=>{
   fibFull(){const el=e.target.closest('[data-k]'),c=get(el.dataset.id);if(!c)return;select(c.id);showFib(c,+el.dataset.k);this.cfFull()},
   cfFull(){fibView.full=true;drawFib();renderPanel();const F=fullFiber(get(fibView.c),fibView.f),b=L.latLngBounds([]);F.segs.forEach(l=>l.coords.forEach(x=>b.extend(x)));if(b.isValid())map.fitBounds(b,{padding:[50,50],paddingBottomRight:[50,50+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18})},
   cfFullOff(){fibView.full=false;drawFib();renderPanel()},
+  cfTube(){const t=+e.target.closest('[data-k]').dataset.k;fibView={c:it.id,tube:t,list:[]};drawFib();renderPanel();const b=L.latLngBounds([]);tubeFibs(it,t).forEach(f=>fullFiber(it,f).segs.forEach(l=>l.coords.forEach(x=>b.extend(x))));if(b.isValid())map.fitBounds(b,{padding:[50,50],paddingBottomRight:[50,50+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18});const el=$('#panel .fv.full');if(el)el.scrollIntoView({block:'start'})},
   pTab(){popTab=e.target.closest('[data-k]').dataset.k;renderPanel()},
   zoom(){select(sel,true)},
   ext(){startExt(it)},
