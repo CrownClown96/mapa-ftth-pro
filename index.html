@@ -199,7 +199,8 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .leg{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:14px}
 .leg:last-child{border-bottom:0}
 .leg.on{background:color-mix(in srgb,var(--sel) 16%,var(--bg))}
-.leg.free{display:flex;flex-wrap:wrap;gap:6px}
+.leg.free,.leg.casc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.via{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .leg.free .chip{border:0;cursor:pointer}
 .leg .ln{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft);border:1px solid var(--line);font-size:12px}
 .leg .arr{color:var(--mut)}
@@ -1013,7 +1014,7 @@ function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem 
  if(x.spl!=null)return `Entrada ← saída ${x.o} do <b>S${x.spl+1}</b> ${esc((B.props.splitters[x.spl]||{}).ratio||'')} (cascata)`;
  const ff=isAS(x.l)?fib(x.f,x.l):null;return `Entrada ← ${isAS(x.l)?`<span class="via as">${dot(ff.hex)}${esc(x.l.name)} F${x.f} ${esc(ff.txt.split(' · ').pop())}</span>`:`<span class="via dr">Drop ${esc(x.l.name)}</span>`} vem de <b>${esc(x.from?.name||'ponta solta')}</b>${x.pres?' <span class="mut">(presumida)</span>':''}`}
 function legRow(B,s,g){const id=s.k+':'+g.o,on=legView&&legView.box===B.id&&legView.key===id;
- if(g.casc!=null)return `<div class="leg"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
+ if(g.casc!=null)return `<div class="leg casc"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
  const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
 function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[];
  if(!L2.spl.length&&!L2.der.length&&!fd.length)return '';
