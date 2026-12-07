@@ -1024,6 +1024,9 @@ function legsOf(B){const fu=B.props.fusoes||[],sp=B.props.splitters||[],out={spl
   out.der.push({i:{l:li,f:+i.f,from:get(li.from===B.id?li.to:li.from)},r:follow(lo,+o.f,B.id)})}
  return out}
 /* quem alimenta esta caixa (CEO/CTO de origem, splitter e perna) */
+/* splitter de outra caixa que dá o sinal a esta, pelo cálculo de sinal (vale mesmo com fusões faltando no caminho) */
+function sigOrigin(B){const rq=B.type==='cto'?(SIG.port[B.id]||SIG.box[B.id]):SIG.box[B.id];if(!rq)return null;const pass=[];let lastArr=null;
+ for(let n=rq.tr;n;n=n.prev){if(n.t==='arr'){if(n.box!==B.id)pass.push(n.box);lastArr=n;continue}if((n.t==='spl'&&n.box!==B.id)||n.t==='pop'){const A=get(n.box);return A?{A,k:n.k,ratio:n.ratio,pop:n.t==='pop',port:n.port,est:!!rq.est,pass:pass.map(get).filter(Boolean).reverse()}:null}}return null}
 function feedersOf(B){const r=[];for(const A of db.items){if(A===B||(A.type!=='ceo'&&A.type!=='cto'))continue;const L2=legsOf(A);
   L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r&&g.r.box===B)r.push({A,s,g,r:g.r})}));L2.der.forEach(d=>{if(d.r.box===B)r.push({A,d,r:d.r})})}return r}
 const isPrin=s=>s&&s.nivel==='Primário';
@@ -1037,7 +1040,7 @@ function passAt(B){const out=[],seen=new Set();for(const A of db.items){if(A===B
 function contPair(B){if(!B||(B.type!=='cto'&&B.type!=='ceo')||B.props.naoUnir)return null;
  const cs=linesAt(B.id).filter(l=>l.type==='cabo'),loose=cs.filter(l=>!sibOf(l,B.id));
  if(loose.length!==2||baseName(loose[0].name)===baseName(loose[1].name))return null;
- const [x,y]=loose;if((B.props.fusoes||[]).some(f=>[f.a.c,f.b.c].includes(x.id)&&[f.a.c,f.b.c].includes(y.id)))return null;
+ const [x,y]=loose;if((B.props.fusoes||[]).some(f=>[f.a.c,f.b.c].includes(x.id)||[f.a.c,f.b.c].includes(y.id)))return null;
  const otherEnd=l=>l.from===B.id?l.to:l.from,lit=l=>Object.keys(SIG.out).some(k=>k.startsWith(l.id+':')&&k.endsWith(':'+otherEnd(l)));
  let feed=lit(x)&&!lit(y)?x:lit(y)&&!lit(x)?y:x.to===B.id&&y.to!==B.id?x:y.to===B.id&&x.to!==B.id?y:db.items.indexOf(x)<=db.items.indexOf(y)?x:y;
  return {B,feed,out:feed===x?y:x}}
@@ -1053,14 +1056,16 @@ function contJoin(B){const q=contPair(B);if(!q)return false;commit();
 let legView=null;const gLeg=L.layerGroup();
 function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem fusão. Cadastre a fibra que chega neste splitter.</span>`;
  if(x.spl!=null)return `Entrada ← saída ${x.o} do <b>S${x.spl+1}</b> ${esc((B.props.splitters[x.spl]||{}).ratio||'')} (cascata)`;
- const ff=isAS(x.l)?fib(x.f,x.l):null;return `Entrada ← ${isAS(x.l)?`<span class="via as">${dot(ff.hex)}${esc(x.l.name)} F${x.f} ${esc(ff.txt.split(' · ').pop())}</span>`:`<span class="via dr">Drop ${esc(x.l.name)}</span>`} vem de <b>${esc(x.from?.name||'ponta solta')}</b>${x.pres?' <span class="mut">(presumida)</span>':''}`}
+ const ff=isAS(x.l)?fib(x.f,x.l):null;return `Entrada ← ${isAS(x.l)?`<span class="via as">${dot(ff.hex)}${esc(x.l.name)} F${x.f} ${esc(ff.txt.split(' · ').pop())}</span>`:`<span class="via dr">Drop ${esc(x.l.name)}</span>`} ${(()=>{const o=B.type==='cto'?sigOrigin(B):null;return o&&o.A!==x.from&&!o.pop?`sinal da <b>${esc(o.A.name)}</b>${o.pass.length?' · passa sangrada por '+o.pass.map(b=>esc(b.name)).join(', '):''}`:`vem de <b>${esc(x.from?.name||'ponta solta')}</b>`})()}${x.pres?' <span class="mut">(presumida)</span>':''}`}
 function legRow(B,s,g){const id=s.k+':'+g.o,on=legView&&legView.box===B.id&&legView.key===id;
  if(g.casc!=null)return `<div class="leg casc"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
  const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
-function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[],ps=passAt(it),cb=contBanner(it);
- if(!L2.spl.length&&!L2.der.length&&!fd.length&&!ps.length&&!cb)return '';
+function sigFeedHtml(it){const o=sigOrigin(it);if(!o)return '';const s=o.k>=0?(o.A.props.splitters||[])[o.k]:null;
+ return `<div class="feed"><span class="mut">Recebe sinal de</span> <button class="dname" data-sel="${esc(o.A.id)}" type="button"><i class="bx" style="background:${T[o.A.type].c}">${isMix(o.A)?'CE':T[o.A.type].ch}</i>${esc(o.A.name)}</button> ${o.pop?`<span class="via">direto da OLT${o.port?' · '+esc(o.port):''}</span>`:`<span class="via sp">${s?esc(splName(s,o.k)):'splitter '+esc(o.ratio||'')}</span>`}${o.pass.length?`<span class="mut" style="flex-basis:100%">passando por ${o.pass.map(b=>esc(b.name)).join(' → ')}${o.est?' · caminho presumido (falta cadastrar alguma fusão no caminho)':''}</span>`:''}</div>`}
+function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[],sf=!fd.length&&it.type!=='ceo'?sigFeedHtml(it):'',ps=passAt(it),cb=contBanner(it);
+ if(!L2.spl.length&&!L2.der.length&&!fd.length&&!ps.length&&!cb&&!sf)return '';
  let h=`<div class="sec lig"><h3>Ligações desta caixa <button class="btn sm" data-a="legMap" data-k="all">Ver todas no mapa</button></h3><p class="mut" style="margin:-4px 0 8px">Para onde vai cada perna dos splitters e cada fusão.</p>`+cb;
- if(fd.length)h+=fd.map(x=>`<div class="feed"><span class="mut">Alimentada por</span> <button class="dname" data-sel="${esc(x.A.id)}" type="button"><i class="bx" style="background:${T[x.A.type].c}">${isMix(x.A)?'CE':T[x.A.type].ch}</i>${esc(x.A.name)}</button> ${x.s?`<span class="via sp">${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}</span>`:`<span class="via">fusão direta (sem splitter)</span>`} por ${medHtml(x.r)}${x.r.fixF?`<span class="mut" style="flex-basis:100%">O sinal chega na F${x.r.fixF}, mas o splitter desta CTO está na F${+it.props.fibraSpl||1}.</span><button class="btn sm pri" data-a="useSplF" data-id="${esc(it.id)}" data-k="${x.r.fixF}" type="button">Usar F${x.r.fixF} no splitter</button>`:''}</div>`).join('');
+ h+=sf;if(fd.length)h+=fd.map(x=>`<div class="feed"><span class="mut">Alimentada por</span> <button class="dname" data-sel="${esc(x.A.id)}" type="button"><i class="bx" style="background:${T[x.A.type].c}">${isMix(x.A)?'CE':T[x.A.type].ch}</i>${esc(x.A.name)}</button> ${x.s?`<span class="via sp">${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}</span>`:`<span class="via">fusão direta (sem splitter)</span>`} por ${medHtml(x.r)}${x.r.fixF?`<span class="mut" style="flex-basis:100%">O sinal chega na F${x.r.fixF}, mas o splitter desta CTO está na F${+it.props.fibraSpl||1}.</span><button class="btn sm pri" data-a="useSplF" data-id="${esc(it.id)}" data-k="${x.r.fixF}" type="button">Usar F${x.r.fixF} no splitter</button>`:''}</div>`).join('');
  for(const s of L2.spl){const used=s.legs.filter(g=>g.r||g.casc!=null),free=s.legs.filter(g=>!g.r&&g.casc==null);
   h+=`<div class="splc"><div class="sph"><span class="tri">S${s.k+1}</span><b>${esc(s.s.ratio)}</b>${isPrin(s.s)?'<span class="prin">Splitter principal</span>':`<span class="mut">${esc(s.s.nivel||'')}</span>`}<span class="mut" style="margin-left:auto">${s.ports?'atende as portas':`${used.length}/${s.n} pernas ligadas`}</span>${s.q?badge(s.q.p):''}</div>
   <div class="spin">${srcHtml(s,it)}</div>${isPrin(s.s)&&used.some(g=>g.r&&g.r.box)?`<div class="spin der2">Deriva o sinal para: ${used.filter(g=>g.r&&g.r.box).map(g=>`<b>${esc(g.r.box.name)}</b>${g.r.ratio?' ('+esc(g.r.ratio.split(' + ').pop())+')':''}`).join(', ')}</div>`:''}${used.map(g=>legRow(it,s,g)).join('')}
@@ -1229,7 +1234,12 @@ $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
 
 /* ---------- geral ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
-function renderAll(){calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}drawLegs();if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
+/* fusão apontando para um trecho do mesmo cabo que não chega nesta caixa: troca pelo trecho que chega */
+function fixFusRefs(){let ch=0;for(const B of db.items){const fu=B.props&&B.props.fusoes;if(!fu||!fu.length)continue;
+  for(const x of fu)for(const e of [x.a,x.b]){if(!e.c||e.c.startsWith('spl:'))continue;const l=get(e.c);if(!l||l.type!=='cabo'||l.from===B.id||l.to===B.id)continue;
+   const m=db.items.filter(i=>i.type==='cabo'&&baseName(i.name)===baseName(l.name)&&(i.from===B.id||i.to===B.id));if(m.length===1){e.c=m[0].id;ch++}}}
+ if(ch)save();return ch}
+function renderAll(){fixFusRefs();calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}drawLegs();if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(null);else if(sel){sel=null;renderAll()}}
  if(e.key==='Enter'&&draft&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))finishLine()});
 fit();renderAll();
