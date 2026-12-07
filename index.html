@@ -99,6 +99,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .dh{fill:#fff;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:2px}
 .dh2{fill:var(--ink);font:700 15px system-ui,sans-serif}
 .dt{fill:var(--ink);font:13px system-ui,sans-serif}
+.dto{fill:var(--acc);font-weight:700}
 .dm{fill:var(--mut);font:12px system-ui,sans-serif}
 .fd{fill:var(--ink);font:12px system-ui,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:6px;stroke-linejoin:round}
 .fcol{stroke:var(--line);stroke-width:1}.ftb{fill:var(--soft)}
@@ -189,6 +190,37 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
  .leaflet-bottom{bottom:62px}
 }
 @media(prefers-reduced-motion:reduce){#panel,#toast{transition:none}}
+.lig h3 .mut{font-weight:400}
+.splc{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;overflow:hidden}
+.sph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:color-mix(in srgb,var(--acc) 10%,var(--bg));border-bottom:1px solid var(--line)}
+.tri{display:inline-grid;place-items:center;min-width:30px;height:24px;padding:0 4px;font:700 12px system-ui,sans-serif;color:#fff;background:var(--acc);clip-path:polygon(0 0,100% 18%,100% 82%,0 100%)}
+.tri.der{background:#64748b;clip-path:none;border-radius:6px}
+.spin{padding:7px 10px;font-size:13px;border-bottom:1px dashed var(--line)}
+.leg{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.leg:last-child{border-bottom:0}
+.leg.on{background:color-mix(in srgb,var(--sel) 16%,var(--bg))}
+.leg.free{display:flex;flex-wrap:wrap;gap:6px}
+.leg.free .chip{border:0;cursor:pointer}
+.leg .ln{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft);border:1px solid var(--line);font-size:12px}
+.leg .arr{color:var(--mut)}
+.via{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:2px 8px;border-radius:12px;white-space:nowrap;background:var(--soft)}
+.via .dot{margin:0}
+.via.as{background:color-mix(in srgb,#1565d8 13%,var(--bg));color:color-mix(in srgb,#1565d8 80%,var(--ink));box-shadow:inset 3px 0 0 #1565d8}
+.via.dr{background:color-mix(in srgb,#ea580c 13%,var(--bg));color:color-mix(in srgb,#ea580c 80%,var(--ink));box-shadow:inset 3px 0 0 #ea580c;background-image:linear-gradient(90deg,transparent 60%,transparent 60%)}
+.via.sp{background:color-mix(in srgb,#6d28d9 13%,var(--bg));color:color-mix(in srgb,#6d28d9 80%,var(--ink))}
+.dst{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
+.dst.none{color:var(--warn);font-size:13px}
+.dst .vp{flex-basis:100%;font-size:12px}
+.dname{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;font-weight:700;color:var(--acc)}
+.dname:hover{text-decoration:underline}
+.bx{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#fff;font:700 10px system-ui,sans-serif;font-style:normal}
+.feed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;margin:0 0 10px;border-radius:10px;background:color-mix(in srgb,#16a34a 10%,var(--bg));border:1px solid color-mix(in srgb,#16a34a 35%,var(--line));font-size:14px}
+.lmap{height:26px;padding:0 8px;font-size:12px}
+.flag.lg{background:#1565d8;transform:translate(-50%,55%)}
+.trow.flash{outline:2px solid var(--sel)}
+.leg .arr{display:none}.leg .dst{grid-column:2/3}.leg .dst::before{content:'→';color:var(--mut);margin-right:2px}.leg>.via{justify-self:start}.leg .lmap{grid-row:1/3;grid-column:3}.leg .ln{grid-row:1/3}
+.bx{flex:none}.dst .sig{white-space:nowrap;font-size:13px;padding:1px 6px}
+.leg.der{grid-template-columns:minmax(0,1fr) auto}.leg.der .lmap{grid-column:2;grid-row:1/4}.leg.der>*:not(.lmap){grid-column:1}
 </style>
 </head>
 <body>
@@ -688,19 +720,20 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
  const used=(id)=>{const s=new Set();fu.forEach(x=>[x.a,x.b].forEach(e=>{if(e.c===id&&+e.f)s.add(+e.f)}));return [...s].sort((a,b)=>a-b)};
  const presume=it.type==='cto'&&!fu.length&&ins.length&&sp.length;
  const pos={},links=[];let svg='';
- const col=(list,x,side)=>{let y=20;for(const c of list){let fs=used(c.id);if(presume&&side==='L'&&c===ins[0]&&!fs.length)fs=[1];
+ const dTo=(c,f)=>{const r=follow(c,f,it.id);if(!r.box)return '';const t=r.box.name+(r.ratio?' · '+r.ratio.split(' + ').pop():'');return ' <tspan class="dto">→ '+esc(t.length>22?t.slice(0,21)+'…':t)+'</tspan>'};
+ const col=(list,x,side)=>{let y=20;const cw=side==='R'?270:190;for(const c of list){let fs=used(c.id);if(presume&&side==='L'&&c===ins[0]&&!fs.length)fs=[1];
    const h=HH+Math.max(1,fs.length)*RH+8,o=get(c.from===it.id?c.to:c.from);
-   svg+=`<g><rect x="${x}" y="${y}" width="190" height="${h}" rx="8" class="dc"/><rect x="${x}" y="${y}" width="190" height="${HH}" rx="8" fill="${capColor(c.props.fibras)}"/><rect x="${x}" y="${y+HH-8}" width="190" height="8" fill="${capColor(c.props.fibras)}"/>
-   <text x="${x+10}" y="${y+19}" class="dh">${esc(c.name)} · ${c.props.fibras} FO</text>
+   svg+=`<g><rect x="${x}" y="${y}" width="${cw}" height="${h}" rx="8" class="dc"/><rect x="${x}" y="${y}" width="${cw}" height="${HH}" rx="8" fill="${capColor(c.props.fibras)}"/><rect x="${x}" y="${y+HH-8}" width="${cw}" height="8" fill="${capColor(c.props.fibras)}"/>
+   <text x="${x+10}" y="${y+19}" class="dh">${c.type==='drop'?'Drop ':''}${esc(c.name)} · ${c.props.fibras} FO</text>
    <text x="${x+10}" y="${y+HH+14}" class="dm" ${fs.length?'visibility="hidden"':''}>sem fusões</text>`;
-   fs.forEach((f,i)=>{const yy=y+HH+12+i*RH,px=side==='L'?x+190:x;const ff=fib(f,c);
-    svg+=`${ff.th?`<circle cx="${px}" cy="${yy}" r="10" fill="${ff.th}" class="df"/>`:''}<circle cx="${px}" cy="${yy}" r="7" fill="${ff.hex}" class="df"/><text x="${side==='L'?x+10:x+18}" y="${yy+4}" class="dt">F${f} ${esc(ff.txt)}</text>`;
+   fs.forEach((f,i)=>{const yy=y+HH+12+i*RH,px=side==='L'?x+cw:x;const ff=fib(f,c);
+    svg+=`${ff.th?`<circle cx="${px}" cy="${yy}" r="10" fill="${ff.th}" class="df"/>`:''}<circle cx="${px}" cy="${yy}" r="7" fill="${ff.hex}" class="df"/><text x="${side==='L'?x+10:x+18}" y="${yy+4}" class="dt">F${f} ${esc(side==='R'?ff.txt.split(' · ').pop():ff.txt)}${side==='R'?dTo(c,f):''}</text>`;
     pos[c.id+':'+f]={x:px,y:yy,side,hex:ff.hex}});
-   svg+=`<text x="${x+(side==='L'?0:190)}" y="${y+h+13}" class="dm" text-anchor="${side==='L'?'start':'end'}">${side==='L'?'vem de':'vai para'} ${esc(o?.name||'ponta solta')}</text></g>`;
+   svg+=`<text x="${x+(side==='L'?0:cw)}" y="${y+h+13}" class="dm" text-anchor="${side==='L'?'start':'end'}">${side==='L'?'vem de':'vai para'} ${esc(o?.name||'ponta solta')}</text></g>`;
    y+=h+G+10}return y};
- const yL=col(ins,10,'L'),yR=col(outs,W-200,'R');
+ const yL=col(ins,10,'L'),yR=col(outs,W-280,'R');
  // splitters no meio
- let y=20,ym=0;const cx=W/2-60;
+ let y=20,ym=0;const cx=Math.round((200+W-280)/2)-60;
  sp.forEach((r,k)=>{const n=+r.ratio.split(':')[1];let outsU=[];fu.forEach(x=>[x.a,x.b].forEach(e=>{if(e.c==='spl:'+k&&+e.f>0)outsU.push(+e.f)}));
   const portsMode=it.type==='cto'&&k===sp.length-1;if(portsMode||!outsU.length)outsU=Array.from({length:Math.min(n,it.type==='cto'?+p.portas:n,32)},(_,i)=>i+1);
   outsU=[...new Set(outsU)].sort((a,b)=>a-b);const h=Math.max(56,outsU.length*RH+16);
@@ -871,7 +904,7 @@ function detail(it){
  if(t==='pop'){const cs=linesAt(it.id).filter(l=>l.type==='cabo');if(!['dados','olt'].includes(popTab)&&!cs.some(c=>c.id===popTab))popTab='dados';
   h+=`</div><div class="tabs sc"><button class="tab ${popTab==='dados'?'on':''}" data-a="pTab" data-k="dados">Dados</button><button class="tab ${popTab==='olt'?'on':''}" data-a="pTab" data-k="olt">OLT (${(p.placas||[]).length} placas)</button>${cs.map(c=>`<button class="tab ${popTab===c.id?'on':''}" data-a="pTab" data-k="${esc(c.id)}"><i class="dot" style="background:${capColor(c.props.fibras)}"></i> ${esc(c.name)} · ${c.props.fibras} FO</button>`).join('')}</div>`;
   if(popTab==='olt')return h+oltTab(it);if(popTab!=='dados')return h+popFibras(it,get(popTab));h+='<div>'}
- h+=`</div>`+traceSec()+`<div class="sec">`+fld('name','Nome / identificação',it.name);
+ h+=`</div>`+traceSec()+(t==='ceo'||t==='cto'?ligSec(it):'')+`<div class="sec">`+fld('name','Nome / identificação',it.name);
  const ram=()=>`<div class="f"><label for="f_ramal">Ramal</label><input id="f_ramal" data-k="p.ramal" list="ramais" value="${esc(p.ramal)}" placeholder="Ex.: Centro"><datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`;
  const med=()=>fld('p.medido','Potência medida (dBm, opcional)',p.medido,'text');
  if(t==='cto')h+=fld('p.ceo','Também é CEO de ramal (emenda / derivação)',p.ceo,'',['Não','Sim'])+(p.ceo==='Sim'?`<div class="grid2">${fld('p.funcao','Função da CEO',p.funcao,'',['Emenda de rompimento','Derivação (sangria)','Emenda de passagem','Atendimento (splitter)'])}${fld('p.capacidade','Capacidade (fusões)',p.capacidade,'number')}</div><p class="mut" style="margin:0 0 10px">Cadastre os splitters (ex.: 1:2 + 1:8) e as fusões abaixo. Saída de splitter fusionada no cabo do ramal segue adiante; o splitter com saídas sem fusão atende as portas da CTO. Fibras sem fusão passam sangradas.</p>`:'')+`<div class="grid2">${fld('p.portas','Portas',p.portas,'',[4,8,16,24])}${fld('p.status','Situação',p.status,'',['Projetada','Ativa','Lotada','Com defeito'])}${ram()}${med()}${p.fusoes.length?'':fld('p.fibraSpl','Fibra que alimenta o splitter',p.fibraSpl,'',Array.from({length:Math.max(12,...linesAt(it.id).filter(l=>l.type==='cabo').map(l=>+l.props.fibras))},(_,i)=>i+1))}</div>`+fld('p.endereco','Endereço / poste',p.endereco);
@@ -911,7 +944,8 @@ function fibOpts(it,c,v){
  const l=get(c);const n=l?+l.props.fibras:0;return Array.from({length:n},(_,i)=>`<option value="${i+1}" ${+v===i+1?'selected':''}>F${i+1} ${fib(i+1,l).txt}</option>`).join('')}
 function fusDest(it,x){const parts=[];
  for(const e of [x.a,x.b]){if(!e.c||e.c.startsWith('spl:'))continue;const l=get(e.c);if(!l)continue;const o=l.from===it.id?l.to:l.from;const out=SIG.out[l.id+':'+e.f+':'+it.id];
-  parts.push(`${esc(l.name)} F${e.f} ${l.from===it.id||l.to!==it.id?'→ vai para':'← vem de'} <b>${esc(get(o)?.name||'ponta solta')}</b>${out&&(l.from===it.id)?' · '+dbm(out.p-lenM(l)/1000*PW.db_km):''}`)}
+  const goes=l.from===it.id||l.to!==it.id,r=goes&&(l.from===it.id||l.to===it.id)?follow(l,+e.f,it.id):null,R=r&&r.box;
+  parts.push(`${l.type==='drop'?'Drop ':''}${esc(l.name)} F${e.f} ${goes?'→ vai para':'← vem de'} <b>${esc(R?R.name:get(o)?.name||'ponta solta')}</b>${R&&r.ratio?' (splitter '+esc(r.ratio)+')':''}${R&&R.id!==o&&get(o)?' <span>passando por '+esc(get(o).name)+'</span>':''}${out&&(l.from===it.id)?' · '+dbm(out.p-lenM(l)/1000*PW.db_km):''}`)}
  return parts.length?`<span class="mut" style="grid-column:1/-1;font-size:13px">${parts.join(' &nbsp;|&nbsp; ')}</span>`:''}
 function endDot(c,f){if(!c||c.startsWith('spl:')||!+f)return '<i class="dot" style="visibility:hidden"></i>';return dot(fib(f,get(c)).hex)}
 function fusSec(it){const fu=it.props.fusoes;
@@ -921,6 +955,91 @@ function passTxt(it){let h='';for(const c of linesAt(it.id).filter(l=>l.type==='
  const nm=f=>`${dot(fib(f,c).hex)}F${f} ${esc(fib(f,c).txt.split(' · ').pop())}`;
  h+=`<p class="pass"><b>${esc(c.name)}</b> (passa por esta caixa): ${u.length?`usada${u.length>1?'s':''} aqui ${u.map(nm).join(', ')}, <span style="color:#16a34a">livre${u.length>1?'s':''} a partir desta caixa</span>`:'nenhuma fibra usada aqui'}. ${k.length} sangrada${k.length===1?'':'s'} (passa${k.length===1?'':'m'} direto).</p>`}
  return h}
+/* ---------- ligações da caixa: para onde vai cada perna de splitter e cada fusão ---------- */
+const sibOf=(l,bid)=>l.type==='cabo'?db.items.find(i=>i.type==='cabo'&&i!==l&&(i.from===bid||i.to===bid)&&baseName(i.name)===baseName(l.name)):null;
+/* segue uma fibra (cabo AS ou drop) a partir da caixa fromId até onde ela é usada */
+function follow(l,f,fromId){const via=[],segs=[],l0=l,f0=+f;let g=0;f=+f;
+ while(l&&g++<100){segs.push(l);const bid=l.from===fromId?l.to:l.from,B=get(bid);
+  if(!B)return {end:'ponta solta',via,segs,l0,f0};
+  if(B.type==='cliente'||B.type==='pop')return {box:B,via,segs,l0,f0};
+  const fz=B.props.fusoes||[],os=fusWith(B,l,f),sib=sibOf(l,bid);
+  if(os.length){const o=os[0];
+   if(o.c.startsWith('spl:')){const k=+o.c.slice(4);if(+o.f)return {box:B,via,segs,l0,f0,note:'chega numa saída de splitter'};return {box:B,k,ratio:(B.props.splitters[k]||{}).ratio,via,segs,l0,f0}}
+   const l2=get(o.c);if(!l2)return {box:B,via,segs,l0,f0};
+   via.push({box:B,t:sib&&l2===sib?(+o.f===f?'emenda':'troca'):'deriv',c:l2,f:+o.f,ff:f});l=l2;f=+o.f;fromId=bid;continue}
+  if(B.type==='cto'&&!fz.length&&(l.type==='drop'||f===(+B.props.fibraSpl||1)))return {box:B,k:-1,ratio:(B.props.splitters||[]).map(s=>s.ratio).join(' + '),via,segs,l0,f0,pres:true};
+  if(sib&&f<=+sib.props.fibras&&!fusWith(B,sib,f).length){via.push({box:B,t:'sangria'});l=sib;fromId=bid;continue}
+  return {box:B,via,segs,l0,f0,note:'chega sem fusão'}}
+ return {end:'?',via,segs,l0,f0}}
+const isAS=l=>l&&l.type==='cabo';
+function medHtml(r){const l=r.l0;if(!l)return '';const ff=isAS(l)?fib(r.f0,l):null;
+ return isAS(l)?`<span class="via as">${dot(ff.hex)}Fibra AS · ${esc(l.name)} F${r.f0}</span>`:`<span class="via dr">Drop · ${esc(l.name)}</span>`}
+function destHtml(r,opt={}){if(!r.box)return `<span class="dst none">${esc(r.end||'?')}</span>`;const B=r.box,t=B.type;
+ const kind=t==='cto'?(isMix(B)?'CTO+CEO':'CTO'):t==='ceo'?(/^EMD/.test(B.name)?'Emenda':'CEO'):t==='cliente'?'Cliente':t==='pop'?'POP':T[t].l;
+ let sub=[];if(r.ratio)sub.push(r.k>=0&&(B.props.splitters||[]).length>1?`S${r.k+1} ${r.ratio}`:'splitter '+r.ratio);
+ if(t==='cto'){const u=Object.values(B.props.ocup||{}).filter(Boolean).length;sub.push(`${u}/${B.props.portas} portas`)}
+ if(r.note)sub.push(r.note);
+ const q=t==='cto'?SIG.port[B.id]:r.k>=0?SIG.spl[B.id+':'+r.k]:null;
+ const via=r.via.filter(v=>v.t!=='emenda'&&v.t!=='sangria').map(v=>v.t==='deriv'?`fusão em ${esc(v.box.name)} → ${esc(v.c.name)} F${v.f}`:`troca de fibra em ${esc(v.box.name)} (F${v.ff}→F${v.f})`);
+ const pass=r.via.filter(v=>v.t==='sangria'||v.t==='emenda').map(v=>esc(v.box.name));
+ return `<span class="dst"><button class="dname" data-sel="${esc(B.id)}" type="button"><i class="bx" style="background:${T[t].c}">${t==='derivacao'?'D':isMix(B)?'CE':T[t].ch}</i>${esc(B.name)}</button> <span class="mut">${t==='cto'&&sub.length?'':kind+(sub.length?' · ':'')}${sub.join(' · ')}${r.pres?' (presumido)':''}</span>${q?' '+badge(q.p):''}${pass.length||via.length?`<span class="mut vp">${pass.length?'passa por '+pass.join(', '):''}${pass.length&&via.length?' · ':''}${via.join(' · ')}</span>`:''}</span>`}
+/* tudo que sai da caixa: pernas dos splitters e fusões diretas (derivações) */
+function legsOf(B){const fu=B.props.fusoes||[],sp=B.props.splitters||[],out={spl:[],der:[]};
+ const ends=(c,f)=>{const r=[];for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c===c&&+e.f===+f&&o.c)r.push(o);return r};
+ const presume=B.type==='cto'&&!fu.length&&sp.length;
+ sp.forEach((s,k)=>{const n=+s.ratio.split(':')[1];const inp=ends('spl:'+k,0)[0];let src=null;
+  if(inp){if(inp.c.startsWith('spl:'))src={spl:+inp.c.slice(4),o:+inp.f};else{const l=get(inp.c);if(l)src={l,f:+inp.f,from:get(l.from===B.id?l.to:l.from)}}}
+  else if(presume&&k===0){const l=linesAt(B.id).find(l=>l.to===B.id&&(l.type==='cabo'||l.type==='drop'));if(l)src={l,f:l.type==='drop'?1:+B.props.fibraSpl||1,from:get(l.from),pres:true}}
+  const legs=[];let fused=0;
+  for(let o=1;o<=n;o++){const e=ends('spl:'+k,o)[0];
+   if(!e){legs.push({o});continue}fused++;
+   if(e.c.startsWith('spl:'))legs.push({o,casc:+e.c.slice(4),ratio:(sp[+e.c.slice(4)]||{}).ratio});
+   else{const l=get(e.c);if(!l){legs.push({o});continue}
+    const fromId=l.from===B.id||l.to===B.id?B.id:null;legs.push({o,r:fromId?follow(l,+e.f,B.id):{l0:l,f0:+e.f,via:[],segs:[],end:'cabo não ligado a esta caixa'}})}}
+  const ports=B.type==='cto'&&(fused<n||presume)&&legs.some(x=>!x.r&&x.casc==null);
+  out.spl.push({k,s,n,src,legs,ports,q:B.type==='cto'?SIG.port[B.id]:SIG.spl[B.id+':'+k]})});
+ for(const x of fu){if(!x.a.c||!x.b.c||x.a.c.startsWith('spl:')||x.b.c.startsWith('spl:'))continue;
+  const A=get(x.a.c),Bb=get(x.b.c);if(!A||!Bb)continue;
+  /* a ponta que "sai" desta caixa é a de cabo que sai (from) ou drop; a outra é a que chega */
+  let [i,o]=(Bb.from===B.id&&A.from!==B.id)||(A.to===B.id&&Bb.to!==B.id)?[x.a,x.b]:[x.b,x.a];
+  const li=get(i.c),lo=get(o.c);if(sibOf(li,B.id)===lo&&+i.f===+o.f)continue;
+  out.der.push({i:{l:li,f:+i.f,from:get(li.from===B.id?li.to:li.from)},r:follow(lo,+o.f,B.id)})}
+ return out}
+/* quem alimenta esta caixa (CEO/CTO de origem, splitter e perna) */
+function feedersOf(B){const r=[];for(const A of db.items){if(A===B||(A.type!=='ceo'&&A.type!=='cto'))continue;const L2=legsOf(A);
+  L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r&&g.r.box===B)r.push({A,s,g,r:g.r})}));L2.der.forEach(d=>{if(d.r.box===B)r.push({A,d,r:d.r})})}return r}
+let legView=null;const gLeg=L.layerGroup();
+function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem fusão. Cadastre a fibra que chega neste splitter.</span>`;
+ if(x.spl!=null)return `Entrada ← saída ${x.o} do <b>S${x.spl+1}</b> ${esc((B.props.splitters[x.spl]||{}).ratio||'')} (cascata)`;
+ const ff=isAS(x.l)?fib(x.f,x.l):null;return `Entrada ← ${isAS(x.l)?`<span class="via as">${dot(ff.hex)}${esc(x.l.name)} F${x.f} ${esc(ff.txt.split(' · ').pop())}</span>`:`<span class="via dr">Drop ${esc(x.l.name)}</span>`} vem de <b>${esc(x.from?.name||'ponta solta')}</b>${x.pres?' <span class="mut">(presumida)</span>':''}`}
+function legRow(B,s,g){const id=s.k+':'+g.o,on=legView&&legView.box===B.id&&legView.key===id;
+ if(g.casc!=null)return `<div class="leg"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
+ const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
+function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[];
+ if(!L2.spl.length&&!L2.der.length&&!fd.length)return '';
+ let h=`<div class="sec lig"><h3>Ligações desta caixa <button class="btn sm" data-a="legMap" data-k="all">Ver todas no mapa</button></h3><p class="mut" style="margin:-4px 0 8px">Para onde vai cada perna dos splitters e cada fusão.</p>`;
+ if(fd.length)h+=fd.map(x=>`<div class="feed"><span class="mut">Alimentada por</span> <button class="dname" data-sel="${esc(x.A.id)}" type="button"><i class="bx" style="background:${T[x.A.type].c}">${isMix(x.A)?'CE':T[x.A.type].ch}</i>${esc(x.A.name)}</button> ${x.s?`<span class="via sp">S${x.s.k+1} ${esc(x.s.s.ratio)} · perna ${x.g.o}</span>`:`<span class="via">fusão direta (sem splitter)</span>`} por ${medHtml(x.r)}</div>`).join('');
+ for(const s of L2.spl){const used=s.legs.filter(g=>g.r||g.casc!=null),free=s.legs.filter(g=>!g.r&&g.casc==null);
+  h+=`<div class="splc"><div class="sph"><span class="tri">S${s.k+1}</span><b>${esc(s.s.ratio)}</b><span class="mut">${esc(s.s.nivel||'')}</span><span class="mut" style="margin-left:auto">${s.ports?'atende as portas':`${used.length}/${s.n} pernas ligadas`}</span>${s.q?badge(s.q.p):''}</div>
+  <div class="spin">${srcHtml(s,it)}</div>${used.map(g=>legRow(it,s,g)).join('')}
+  ${free.length?(s.ports?`<div class="leg free"><span class="mut">Pernas ${rng(free.map(g=>g.o))} atendem as portas da CTO (${Object.values(it.props.ocup||{}).filter(Boolean).length}/${it.props.portas} usadas).</span></div>`:`<div class="leg free"><span class="mut">Livres:</span>${free.map(g=>`<button class="chip fr" data-a="legAdd" data-k="${s.k}:${g.o}" title="Ligar esta perna">${g.o} +</button>`).join('')}</div>`):''}</div>`}
+ if(L2.der.length)h+=`<div class="splc"><div class="sph"><span class="tri der">F</span><b>Fusões diretas</b><span class="mut">fibra que segue sem passar por splitter</span></div>${L2.der.map((d,j)=>{const ff=isAS(d.i.l)?fib(d.i.f,d.i.l):null;const id='d:'+j,on=legView&&legView.box===it.id&&legView.key===id;
+  return `<div class="leg der ${on?'on':''}"><span class="via ${isAS(d.i.l)?'as':'dr'}" style="justify-self:start">${ff?dot(ff.hex):''}${esc(d.i.l.name)} F${d.i.f} chega de ${esc(d.i.from?.name||'ponta')}</span><span class="arr">→</span>${medHtml(d.r)}<span class="arr">→</span>${destHtml(d.r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}">Mapa</button></div>`}).join('')}</div>`;
+ h+=`<p class="mut" style="margin:6px 0 0"><span class="via as" style="font-size:12px">Fibra AS</span> = fibra do cabo · <span class="via dr" style="font-size:12px">Drop</span> = cabo drop · toque no nome da caixa para abrir, ou em Mapa para ver o caminho.</p></div>`;
+ return h}
+const rng=a=>{const o=[];for(let i=0;i<a.length;i++){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i+1?a[i]+'–'+a[j]:j===i+1?a[i]+', '+a[j]:''+a[i]);i=j}return o.join(', ')};
+/* desenha no mapa as pernas da caixa selecionada */
+function drawLegs(){gLeg.clearLayers();const B=get(sel);if(!B||(B.type!=='ceo'&&B.type!=='cto')){legView=null;return gLeg.remove()}
+ if(legView&&legView.box!==B.id)legView=null;const L2=legsOf(B),all=[];
+ L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r&&g.r.box)all.push({key:s.k+':'+g.o,lab:(L2.spl.length>1?'S'+(s.k+1)+'.':'P')+g.o,r:g.r})}));
+ L2.der.forEach((d,j)=>{if(d.r.box)all.push({key:'d:'+j,lab:'F'+d.i.f+' direta',r:d.r})});
+ if(!all.length)return gLeg.remove();gLeg.addTo(map);if(!map.getPane('legPane'))map.createPane('legPane').style.zIndex=450;
+ const show=legView&&legView.key!=='all'?all.filter(x=>x.key===legView.key):all,byBox={};
+ for(const x of show){const col=isAS(x.r.l0)?'#1565d8':'#ea580c';
+  for(const l of x.r.segs){L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(gLeg);L.polyline(l.coords,{pane:'legPane',color:col,weight:5,opacity:.95,dashArray:isAS(l)?null:'7 6',interactive:false}).addTo(gLeg)}
+  (byBox[x.r.box.id]=byBox[x.r.box.id]||{b:x.r.box,t:[]}).t.push(x.lab+(x.r.ratio?' → '+x.r.ratio.split(' + ').pop():''))}
+ for(const k in byBox){const {b,t}=byBox[k];L.marker([b.lat,b.lng],{interactive:false,zIndexOffset:5000,icon:L.divIcon({className:'',html:`<div class="flag lg">${esc(t.join(' · '))}</div>`,iconSize:[0,0]})}).addTo(gLeg)}
+ if(legView){const b=L.latLngBounds([[B.lat,B.lng]]);show.forEach(x=>x.r.segs.forEach(l=>l.coords.forEach(p=>b.extend(p))));map.fitBounds(b,{padding:[60,60],paddingBottomRight:[60,60+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18})}}
 function portSec(it){const p=it.props;const cl=db.items.filter(c=>c.type==='cliente');
  const near=db.items.filter(c=>c.id!==it.id&&(c.type==='cliente'||((c.type==='cto'||c.type==='ceo')&&linesAt(it.id).some(l=>l.type==='drop'&&(l.to===c.id||l.from===c.id))))&&linesAt(it.id).some(l=>l.to===c.id||l.from===c.id)).map(c=>c.id);
  const used=Object.values(p.ocup).filter(Boolean).length;
@@ -972,6 +1091,8 @@ document.addEventListener('click',e=>{
   diag(){openDiag(it)},
   fdiag(){openFibDiag(it)},
   trace(){startTrace(it)},
+  legMap(){const k=e.target.closest('[data-k]').dataset.k;legView=legView&&legView.box===it.id&&legView.key===k?null:{box:it.id,key:k};drawLegs();renderPanel();if(!legView)select(it.id,true)},
+  legAdd(){const [k,o]=e.target.closest('[data-k]').dataset.k.split(':').map(Number);commit();it.props.fusoes.push({a:{c:'spl:'+k,f:o},b:{c:'',f:0}});save();renderAll();const r=[...pb.querySelectorAll('.trow:not(.s)')].pop();if(r){r.scrollIntoView({block:'center'});r.classList.add('flash')}toast(`Perna ${o} do S${k+1}: escolha o cabo (fibra AS) ou o drop e a fibra na nova fusão`)},
   untrace(){trace=null;drawTrace();renderPanel()},
   here(){withGps(p=>{commit();moveNode(it,p[0],p[1]);save();renderAll();map.setView(p,19);toast('Posição atualizada pelo GPS')})},
   del(){if(armed!=='del'){armed='del';return renderPanel()}commit();db.items=db.items.filter(i=>i!==it);
@@ -1062,7 +1183,7 @@ $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
 
 /* ---------- geral ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
-function renderAll(){calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
+function renderAll(){calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else trace.r=r;drawTrace()}drawLegs();if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(null);else if(sel){sel=null;renderAll()}}
  if(e.key==='Enter'&&draft&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))finishLine()});
 fit();renderAll();
