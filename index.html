@@ -436,8 +436,10 @@ function setMode(t){
  if(t){sel=null;$('#panel').classList.add('min')}
  renderHint();renderAll();
 }
+let cont=null;
 function renderHint(){
  const h=$('#hint');
+ if(cont){const q=contPair(get(cont));if(!q)cont=null;else{h.hidden=false;h.innerHTML=`<p><b>${esc(q.out.name)}</b> começa na ${esc(q.B.name)}, onde termina o <b>${esc(q.feed.name)}</b>. É o mesmo cabo passando pela caixa (fibras sangradas)?</p><div class="btns" style="flex-basis:100%"><button class="btn pri" data-h="cYes">Sim, é o mesmo cabo</button><button class="btn" data-h="cNo">Não, é outro cabo</button></div>`;return}}
  if(join){h.hidden=false;const A=get(join.a),B=get(join.b);
   h.innerHTML=`<p>A ponta de <b>${esc(A.name)}</b> caiu em cima do <b>${esc(B.name)}</b>. Quer interligar os dois?</p><div class="btns" style="flex-basis:100%">${join.atEnd?`<button class="btn pri" data-h="jExt">Só extensão (é o mesmo cabo)</button>`:''}<button class="btn pri" data-h="jEmd">Fusão em emenda</button><button class="btn pri" data-h="jCeo">Fusão em CEO</button><button class="btn" data-h="jNo">Não interligar</button></div>`;return}
  if(ext){h.hidden=false;const s=get(ext.id);
@@ -454,6 +456,7 @@ function renderHint(){
 }
 $('#hint').addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.dataset.h;if(!a)return;
  if(a==='cancel'){pending=null;setMode(null)}
+ if(a==='cYes'||a==='cNo'){const B=get(cont);cont=null;renderHint();if(B){if(a==='cYes')contJoin(B);else{B.props.naoUnir=true;save();renderAll()}}return}
  if(a==='jExt')doJoin('ext');if(a==='jEmd')doJoin('emd');if(a==='jCeo')doJoin('ceo');if(a==='jNo'){join=null;renderHint();renderAll()}
  if(a==='xFrom'||a==='xTo'){ext.end=a==='xTo'?'to':'from';renderAll();renderHint()}
  if(a==='xBack'&&ext.n){const s=get(ext.id);ext.end==='to'?s.coords.pop():s.coords.shift();ext.n--;save();renderAll();renderHint()}
@@ -515,6 +518,7 @@ function finishLine(){
   if(a.type==='cto'&&b.type==='cto'){for(let p=1;p<=a.props.portas;p++)if(!a.props.ocup[p]){a.props.ocup[p]=b.id;toast(`${b.name} ligada por drop na porta ${p} da ${a.name}`);break}}
   if(cto&&cli&&!Object.values(cto.props.ocup).includes(cli.id)){for(let p=1;p<=cto.props.portas;p++)if(!cto.props.ocup[p]){cto.props.ocup[p]=cli.id;toast(`${cli.name} ligado na porta ${p} da ${cto.name}`);break}}}
  save();mode=null;draft=null;gDraft.clearLayers();document.querySelectorAll('.tool').forEach(b=>b.classList.remove('on'));renderHint();select(it.id);
+ if(t==='cabo')for(const end of ['from','to']){const q=contPair(get(it[end]));if(q&&(q.feed===it||q.out===it)){cont=q.B.id;return renderHint()}}
  if(t==='cabo')for(const end of ['to','from']){const q=it.coords[end==='to'?it.coords.length-1:0],n=joinCand(it,end,L.latLng(q[0],q[1]));if(n)return askJoin(it,end,n)}
 }
 function nearCable(ll,px=30){const p=map.latLngToLayerPoint(ll);let best=null,bd=px;
@@ -934,7 +938,7 @@ function detail(it){
   if(multi(it)){const ls=lancesOf(it);h+=`<div class="f"><label>Este cabo passa por ${ls.length-1} caixa${ls.length>2?'s':''} · total ${fmtM(ls.reduce((a,l)=>a+lenM(l),0))} com reserva</label>${ls.map(l=>`<button class="item ${l===it?'on':''}" data-sel="${esc(l.id)}"><span class="nm">Trecho ${esc(trecho(l))}</span><span class="ds">${fmtM(lenM(l))}${l===it?' · você está aqui':''}</span></button>`).join('')}<p class="mut" style="margin:4px 0 0">É o mesmo cabo e a mesma numeração de fibras. Nome, fibras e tubos alterados aqui valem para todos os trechos.</p></div>`}
   h+=`<p class="mut" style="margin:0 0 10px">Arraste os pontos brancos no mapa para ajustar o traçado.</p>`;
  }
- const extra=t==='cabo'?contBanner([it]).replace('<div class="contb">','<div class="sec"><div class="contb">').replace(/<\/div>$/,'</div></div>')+cfSec(it):'';
+ const extra=t==='cabo'?[get(it.from),get(it.to)].map(B=>{const q=contPair(B);return q&&(q.feed===it||q.out===it)?`<div class="sec">${contBanner(B)}</div>`:''}).join('')+cfSec(it):'';
  h+=fld('obs','Observações',it.obs,'area')+`</div>`+extra;
  if(['cto','ceo','cliente'].includes(t))h+=sigSec(it);
  if(t==='cto'||t==='ceo')h+=splitSec(it)+fusSec(it);
@@ -981,9 +985,9 @@ function follow(l,f,fromId){const via=[],segs=[],l0=l,f0=+f;let g=0;f=+f;
    via.push({box:B,t:sib&&l2===sib?(+o.f===f?'emenda':'troca'):'deriv',c:l2,f:+o.f,ff:f,ci:l});l=l2;f=+o.f;fromId=bid;continue}
   if(B.type==='cto'&&!fz.length&&(l.type==='drop'||f===(+B.props.fibraSpl||1)))return {box:B,k:-1,ratio:(B.props.splitters||[]).map(s=>s.ratio).join(' + '),via,segs,l0,f0,pres:true};
   if(sib&&f<=+sib.props.fibras&&!fusWith(B,sib,f).length){via.push({box:B,t:'sangria',ci:l,c:sib,f,ff:f});l=sib;fromId=bid;continue}
-  if(!sib&&!os.length){const oth=linesAt(bid).filter(x=>x!==l&&x.type==='cabo'&&!segs.includes(x)&&f<=+x.props.fibras&&!fusWith(B,x,f).length&&(x.from===bid||!x.from));
+  if(!sib&&!os.length){const oth=linesAt(bid).filter(x=>x!==l&&x.type==='cabo'&&!segs.includes(x)&&f<=+x.props.fibras&&!fusWith(B,x,f).length);
    if(oth.length===1){via.push({box:B,t:'sangria',ci:l,c:oth[0],f,ff:f,pres:true});l=oth[0];fromId=bid;continue}}
-  return {box:B,via,segs,l0,f0,f,note:B.type==='cto'&&!fz.length?`chega na F${f}, mas o splitter usa a F${+B.props.fibraSpl||1}`:'chega sem fusão',fixF:B.type==='cto'&&!fz.length&&(B.props.splitters||[]).length?f:0}}
+  return {box:B,via,segs,l0,f0,f,note:B.type==='cto'&&!fz.length?`chega na F${f}, mas o splitter usa a F${+B.props.fibraSpl||1}`:'chega sem fusão',fixF:B.type==='cto'&&!fz.length&&(B.props.splitters||[]).length&&!linesAt(bid).some(x=>x!==l&&x.type==='cabo'&&!segs.includes(x))?f:0}}
  return {end:'?',via,segs,l0,f0}}
 const isAS=l=>l&&l.type==='cabo';
 function medHtml(r){const l=r.l0;if(!l)return '';const ff=isAS(l)?fib(r.f0,l):null;
@@ -1003,7 +1007,7 @@ function legsOf(B){const fu=B.props.fusoes||[],sp=B.props.splitters||[],out={spl
  const presume=B.type==='cto'&&!fu.length&&sp.length;
  sp.forEach((s,k)=>{const n=+s.ratio.split(':')[1];const inp=ends('spl:'+k,0)[0];let src=null;
   if(inp){if(inp.c.startsWith('spl:'))src={spl:+inp.c.slice(4),o:+inp.f};else{const l=get(inp.c);if(l)src={l,f:+inp.f,from:get(l.from===B.id?l.to:l.from)}}}
-  else if(presume&&k===0){const l=linesAt(B.id).find(l=>l.to===B.id&&(l.type==='cabo'||l.type==='drop'));if(l)src={l,f:l.type==='drop'?1:+B.props.fibraSpl||1,from:get(l.from),pres:true}}
+  else if(presume&&k===0){const rq=SIG.port[B.id],l=(rq&&get(rq.c))||linesAt(B.id).find(l=>l.to===B.id&&(l.type==='cabo'||l.type==='drop'));if(l)src={l,f:l.type==='drop'?1:+B.props.fibraSpl||1,from:get(l.from===B.id?l.to:l.from),pres:true}}
   const legs=[];let fused=0;
   for(let o=1;o<=n;o++){const e=ends('spl:'+k,o)[0];
    if(!e){legs.push({o});continue}fused++;
@@ -1029,10 +1033,23 @@ function passAt(B){const out=[],seen=new Set();for(const A of db.items){if(A===B
   const add=(r,lab)=>{for(const v of r.via)if(v.box===B&&(v.t==='sangria'||v.t==='emenda'||v.t==='troca')){const k=v.ci.id+':'+v.ff;if(seen.has(k))continue;seen.add(k);out.push({A,lab,ci:v.ci,c:v.c,ff:v.ff,f:v.f,t:v.t,pres:v.pres,r})}};
   L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r)add(g.r,`${splName(s.s,s.k)} · perna ${g.o}`)}));L2.der.forEach(d=>add(d.r,'fusão direta'))}return out}
 /* cabo que sai de uma caixa e na verdade continua o cabo que chega (mesmo cabo, fibras sangradas) */
-function contCand(l){if(!l||l.type!=='cabo'||cfPrev(l)||!l.from)return null;const B=get(l.from);if(!B||(B.type!=='cto'&&B.type!=='ceo'))return null;
- const inc=db.items.filter(i=>i.type==='cabo'&&i!==l&&i.to===B.id&&baseName(i.name)!==baseName(l.name)&&!cfNext(i,B));return inc.length===1?inc[0]:null}
-function contBanner(ls){return ls.map(l=>{const p=contCand(l);return p?`<div class="contb"><span><b>${esc(l.name)}</b> continua o <b>${esc(p.name)}</b> que chega em ${esc(get(l.from).name)}? Se for o mesmo cabo, as fibras sem fusão passam sangradas.</span><button class="btn sm pri" data-a="contJoin" data-id="${esc(l.id)}">Sim, é o mesmo cabo</button></div>`:''}).join('')}
-function contJoin(l){const p=contCand(l);if(!p)return;commit();const ls=lancesOf(l);for(const x of ls){x.name=p.name;for(const k of ['fibras','fpt','tubos','modelo','tipo','ramal','lancamento'])x.props[k]=p.props[k]}save();renderAll();toast(`${ls.length>1?'Trechos unidos':'Unido'}: agora é o ${p.name}, passando por ${get(l.from).name}`)}
+/* dois cabos com nomes diferentes que terminam na mesma caixa, sem fusão entre eles: provavelmente é o mesmo cabo (fibras sangradas) */
+function contPair(B){if(!B||(B.type!=='cto'&&B.type!=='ceo')||B.props.naoUnir)return null;
+ const cs=linesAt(B.id).filter(l=>l.type==='cabo'),loose=cs.filter(l=>!sibOf(l,B.id));
+ if(loose.length!==2||baseName(loose[0].name)===baseName(loose[1].name))return null;
+ const [x,y]=loose;if((B.props.fusoes||[]).some(f=>[f.a.c,f.b.c].includes(x.id)&&[f.a.c,f.b.c].includes(y.id)))return null;
+ const otherEnd=l=>l.from===B.id?l.to:l.from,lit=l=>Object.keys(SIG.out).some(k=>k.startsWith(l.id+':')&&k.endsWith(':'+otherEnd(l)));
+ let feed=lit(x)&&!lit(y)?x:lit(y)&&!lit(x)?y:x.to===B.id&&y.to!==B.id?x:y.to===B.id&&x.to!==B.id?y:db.items.indexOf(x)<=db.items.indexOf(y)?x:y;
+ return {B,feed,out:feed===x?y:x}}
+function contBanner(B){const q=contPair(B);if(!q)return '';
+ return `<div class="contb"><span>Chegam aqui dois cabos: <b>${esc(q.feed.name)}</b> (${q.feed.props.fibras} FO, vem de ${esc(get(q.feed.from===B.id?q.feed.to:q.feed.from)?.name||'ponta')}) e <b>${esc(q.out.name)}</b> (${q.out.props.fibras} FO, vai para ${esc(get(q.out.from===B.id?q.out.to:q.out.from)?.name||'ponta')}). Se for o <b>mesmo cabo</b> passando pela ${esc(B.name)}, junte: as fibras sem fusão passam sangradas.</span><span class="btns"><button class="btn sm pri" data-a="contJoin" data-id="${esc(B.id)}">Sim, é o mesmo cabo</button><button class="btn sm" data-a="contNo" data-id="${esc(B.id)}">São cabos diferentes</button></span></div>`}
+const flipL=l=>{[l.from,l.to]=[l.to,l.from];l.coords.reverse()};
+function contJoin(B){const q=contPair(B);if(!q)return false;commit();
+ /* o cabo que chega termina na caixa; o que sai começa nela (e os trechos seguintes no mesmo sentido) */
+ let cur=q.feed,at=B.id,g=0;while(cur&&g++<200){if(cur.to!==at)flipL(cur);at=cur.from;const nx=at&&db.items.find(i=>i.type==='cabo'&&i!==cur&&baseName(i.name)===baseName(cur.name)&&(i.from===at||i.to===at));cur=nx}
+ const chain=[];cur=q.out;at=B.id;g=0;while(cur&&g++<200){chain.push(cur);if(cur.from!==at)flipL(cur);at=cur.to;const nx=at&&db.items.find(i=>i.type==='cabo'&&!chain.includes(i)&&baseName(i.name)===baseName(cur.name)&&(i.from===at||i.to===at));cur=nx}
+ for(const x of chain){x.name=q.feed.name;for(const k of ['fibras','fpt','tubos','modelo','tipo','ramal','lancamento'])x.props[k]=q.feed.props[k]}
+ save();renderAll();toast(`Pronto: ${q.feed.name} agora passa pela ${B.name} e segue até ${get(chain[chain.length-1].to)?.name||'a ponta'}`);return true}
 let legView=null;const gLeg=L.layerGroup();
 function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem fusão. Cadastre a fibra que chega neste splitter.</span>`;
  if(x.spl!=null)return `Entrada ← saída ${x.o} do <b>S${x.spl+1}</b> ${esc((B.props.splitters[x.spl]||{}).ratio||'')} (cascata)`;
@@ -1040,7 +1057,7 @@ function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem 
 function legRow(B,s,g){const id=s.k+':'+g.o,on=legView&&legView.box===B.id&&legView.key===id;
  if(g.casc!=null)return `<div class="leg casc"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
  const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
-function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[],ps=passAt(it),cb=contBanner(linesAt(it.id).filter(l=>l.from===it.id));
+function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[],ps=passAt(it),cb=contBanner(it);
  if(!L2.spl.length&&!L2.der.length&&!fd.length&&!ps.length&&!cb)return '';
  let h=`<div class="sec lig"><h3>Ligações desta caixa <button class="btn sm" data-a="legMap" data-k="all">Ver todas no mapa</button></h3><p class="mut" style="margin:-4px 0 8px">Para onde vai cada perna dos splitters e cada fusão.</p>`+cb;
  if(fd.length)h+=fd.map(x=>`<div class="feed"><span class="mut">Alimentada por</span> <button class="dname" data-sel="${esc(x.A.id)}" type="button"><i class="bx" style="background:${T[x.A.type].c}">${isMix(x.A)?'CE':T[x.A.type].ch}</i>${esc(x.A.name)}</button> ${x.s?`<span class="via sp">${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}</span>`:`<span class="via">fusão direta (sem splitter)</span>`} por ${medHtml(x.r)}${x.r.fixF?`<span class="mut" style="flex-basis:100%">O sinal chega na F${x.r.fixF}, mas o splitter desta CTO está na F${+it.props.fibraSpl||1}.</span><button class="btn sm pri" data-a="useSplF" data-id="${esc(it.id)}" data-k="${x.r.fixF}" type="button">Usar F${x.r.fixF} no splitter</button>`:''}</div>`).join('');
@@ -1119,7 +1136,8 @@ document.addEventListener('click',e=>{
   trace(){startTrace(it)},
   legMap(){const k=e.target.closest('[data-k]').dataset.k;legView=legView&&legView.box===it.id&&legView.key===k?null:{box:it.id,key:k};drawLegs();renderPanel();if(!legView)select(it.id,true)},
   useSplF(){const el=e.target.closest('[data-k]'),B=get(el.dataset.id);if(!B)return;commit();B.props.fibraSpl=+el.dataset.k;save();renderAll();toast(`${B.name}: splitter agora alimentado pela F${el.dataset.k}`)},
-  contJoin(){const l=get(e.target.closest('[data-id]').dataset.id);contJoin(l)},
+  contJoin(){contJoin(get(e.target.closest('[data-id]').dataset.id))},
+  contNo(){const B=get(e.target.closest('[data-id]').dataset.id);commit();B.props.naoUnir=true;save();renderPanel();toast('Ok, ficam como cabos diferentes')},
   legAdd(){const [k,o]=e.target.closest('[data-k]').dataset.k.split(':').map(Number);commit();it.props.fusoes.push({a:{c:'spl:'+k,f:o},b:{c:'',f:0}});save();renderAll();const r=[...pb.querySelectorAll('.trow:not(.s)')].pop();if(r){r.scrollIntoView({block:'center'});r.classList.add('flash')}toast(`Perna ${o} do S${k+1}: escolha o cabo (fibra AS) ou o drop e a fibra na nova fusão`)},
   untrace(){trace=null;drawTrace();renderPanel()},
   here(){withGps(p=>{commit();moveNode(it,p[0],p[1]);save();renderAll();map.setView(p,19);toast('Posição atualizada pelo GPS')})},
