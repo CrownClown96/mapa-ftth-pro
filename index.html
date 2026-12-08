@@ -352,9 +352,42 @@ for(const i of db.items){if(T[i.type])i.props=Object.assign(defaults(i.type),i.p
 
 /* ---------- mapa ---------- */
 const map=L.map('map',{zoomControl:false,attributionControl:true});
-const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{className:'osm-tiles',maxZoom:21,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Imagens © Esri'});
-L.control.layers({'Mapa (ruas)':osm,'Satélite':sat},null,{position:'topright'}).addTo(map);
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{className:'osm-tiles',maxZoom:22,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:22,maxNativeZoom:19,attribution:'Imagens © Esri'});
+const sat2=L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:22,maxNativeZoom:19,attribution:'Imagens © Esri (Clarity)'});
+/* satélite do Google: via oficial (Map Tiles API) com a chave do próprio usuário; não guarda as imagens offline (regra do Google) */
+let gKey='',gSess=null;try{gKey=localStorage.getItem('ftth-gkey')||'';gSess=JSON.parse(localStorage.getItem('ftth-gsess')||'null')}catch(e){}
+const gTag=()=>gKey.slice(-8);
+async function gSession(force){
+ if(!gKey)throw new Error('Sem chave do Google');
+ if(!force&&gSess&&gSess.k===gTag()&&gSess.exp*1000>Date.now()+36e5)return gSess.s;
+ let r,j={};
+ try{r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(gKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:'satellite',language:'pt-BR',region:'BR',imageFormat:'jpeg'})});j=await r.json().catch(()=>({}))}catch(e){throw new Error('Sem internet para falar com o Google')}
+ if(!r.ok||!j.session){const m=(j.error&&j.error.message)||('erro '+r.status);throw new Error(/not authorized|API_KEY_SERVICE_BLOCKED|not been used|disabled/i.test(m)?'A chave não tem a "Map Tiles API" ativada':/invalid|API key not valid/i.test(m)?'Chave do Google inválida':/referer|referrer/i.test(m)?'A chave não aceita este site (confira a restrição de sites)':/billing/i.test(m)?'Falta ativar o faturamento no Google Cloud':m)}
+ gSess={s:j.session,exp:+j.expiry||Date.now()/1000+864e3,k:gTag()};try{localStorage.setItem('ftth-gsess',JSON.stringify(gSess))}catch(e){}
+ return gSess.s}
+const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const GTile=L.TileLayer.extend({getTileUrl(c){return gSess&&gSess.k===gTag()?`https://tile.googleapis.com/v1/2dtiles/${c.z}/${c.x}/${c.y}?session=${encodeURIComponent(gSess.s)}&key=${encodeURIComponent(gKey)}`:BLANK}});
+const gsat=new GTile('',{maxZoom:22,maxNativeZoom:20,attribution:''});
+let gAttr='',gVT,gErrAt=0;
+function gSetAttr(t){const ac=map.attributionControl;if(gAttr)ac.removeAttribution(gAttr);gAttr=t;if(t&&map.hasLayer(gsat))ac.addAttribution(t)}
+function gViewport(){clearTimeout(gVT);gVT=setTimeout(async()=>{if(!map.hasLayer(gsat)||!gSess)return;const b=map.getBounds(),z=Math.min(22,Math.max(0,Math.round(map.getZoom())));
+ try{const r=await fetch(`https://tile.googleapis.com/tile/v1/viewport?session=${encodeURIComponent(gSess.s)}&key=${encodeURIComponent(gKey)}&zoom=${z}&north=${Math.min(89.9,b.getNorth())}&south=${Math.max(-89.9,b.getSouth())}&east=${Math.max(-179.9,Math.min(179.9,b.getEast()))}&west=${Math.max(-179.9,Math.min(179.9,b.getWest()))}`);if(!r.ok)return;const j=await r.json();
+  gSetAttr('<b>Google</b>'+(j.copyright?' · '+esc(j.copyright):''));
+  const c=map.getCenter(),rect=(j.maxZoomRects||[]).filter(x=>c.lat<=x.north&&c.lat>=x.south&&c.lng<=x.east&&c.lng>=x.west);
+  if(rect.length){const mz=Math.max(...rect.map(x=>x.maxZoom));if(mz&&mz!==gsat.options.maxNativeZoom){gsat.options.maxNativeZoom=Math.min(22,mz);gsat._resetView&&gsat._resetView()}}}catch(e){}},500)}
+async function gStart(){try{await gSession();gsat.redraw();gViewport();return true}catch(err){toast(err.message);return false}}
+gsat.on('add',()=>{if(!gKey)return;gSetAttr('<b>Google</b>');gStart()}).on('remove',()=>gSetAttr(''));
+gsat.on('tileerror',async()=>{if(Date.now()-gErrAt<60000)return;gErrAt=Date.now();try{await gSession(true);gsat.redraw()}catch(err){toast(err.message)}});
+map.on('moveend',gViewport);
+const BASES={'Mapa (ruas)':osm,'Satélite Esri':sat,'Satélite Esri (outra foto)':sat2,'Satélite Google':gsat};
+L.control.layers(BASES,null,{position:'topright'}).addTo(map);
+let baseNow=osm;
+map.on('baselayerchange',ev=>{
+ if(ev.layer===gsat&&!gKey){const back=baseNow;setTimeout(()=>{map.removeLayer(gsat);map.addLayer(back);document.querySelectorAll('.leaflet-control-layers-selector').forEach(x=>{x.checked=false});const ip=[...document.querySelectorAll('.leaflet-control-layers-base label')].find(l=>l.textContent.trim()===Object.keys(BASES).find(k=>BASES[k]===back));if(ip)ip.querySelector('input').checked=true},0);
+  toast('Para usar o satélite do Google, cole a sua chave em Rede › Satélite do Google');view='rede';sel=null;renderAll();$('#panel').classList.remove('min');setTimeout(()=>{const g=document.getElementById('gsec');if(g)g.scrollIntoView({block:'start'})},80);return}
+ baseNow=ev.layer;try{localStorage.setItem('ftth-base',ev.name)}catch(e){}});
+try{const b=BASES[localStorage.getItem('ftth-base')];if(b&&b!==osm&&(b!==gsat||gKey)){map.removeLayer(osm);map.addLayer(b);baseNow=b}}catch(e){}
 L.control.zoom({position:'topright'}).addTo(map);
 L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
 const Leg=L.Control.extend({onAdd(){const d=L.DomUtil.create('details','legend');d.innerHTML=`<summary>Legenda</summary>${CAP.map(([n])=>`<div><i style="border-color:${capColor(n)}"></i>${n} FO</div>`).join('')}<div><i style="border-color:#7b8798"></i>outras</div><div><i style="border-top-style:dashed;border-top-width:3px;border-color:${T.drop.c}"></i>Drop</div><div><i style="border-top-style:dotted;border-top-width:5px;border-color:#dc2626"></i>Sem poste</div><div style="margin-top:4px"><b>CTO</b></div><div><span class="lq" style="background:#1f9d55"></span>com portas livres</div><div><span class="lq" style="background:#d97706"></span>75% ou mais</div><div><span class="lq" style="background:#dc2626"></span>lotada</div><div><span class="lq" style="background:#1f9d55;box-shadow:0 0 0 2px #6d28d9"></span>CTO que também é CEO</div>`;L.DomEvent.disableClickPropagation(d);return d}});
@@ -895,8 +928,9 @@ function network(s){
  <div class="sec"><input class="mini" id="q" placeholder="Buscar por nome, código ou endereço" value="${esc(q)}" style="font-size:16px;padding:9px 10px">
  ${ORDER.map(t=>{let l=list.filter(i=>i.type===t);if(t==='cabo'){const seen=new Set();l=l.filter(c=>{if(seen.has(c.name))return false;seen.add(c.name);return true}).map(c=>multi(c)?lancesOf(c)[0]:c)}if(!l.length)return'';return `<div class="grp">${T[t].full||T[t].l} (${l.length})</div>`+l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join('')}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
+ <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 30 (07/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 31 (08/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1201,7 +1235,7 @@ pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;if(
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
  const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!pb.contains(e.target))return;const it=get(sel);
- if(a!=='del'&&a!=='wipe'&&a!=='fotoRm')armed=null;
+ if(a!=='del'&&a!=='wipe'&&a!=='fotoRm'&&a!=='gDel')armed=null;
  ({back(){sel=null;renderAll()},
   vRede(){view='rede';renderPanel()},
   vRel(){view='rel';sel=null;renderAll()},
@@ -1246,6 +1280,9 @@ document.addEventListener('click',e=>{
   rmFus(){commit();it.props.fusoes.splice(+e.target.dataset.k,1);save();renderPanel()},
   clearDemo(){commit();db={v:1,items:[]};save();renderAll();if(gpsPos)map.setView(gpsPos,17);toast('Rede de exemplo removida. Use Desfazer para trazer de volta')},
   wipe(){if(armed!=='wipe'){armed='wipe';return renderPanel()}commit();db={v:1,items:[]};armed=null;save();renderAll();toast('Tudo apagado · use Desfazer se foi sem querer')},
+  async gSave(){const v=($('#gKeyIn')?.value||'').trim();if(!/^[A-Za-z0-9_-]{30,60}$/.test(v))return toast('Essa chave não parece certa. Ela começa com AIza…');gKey=v;gSess=null;try{localStorage.setItem('ftth-gkey',v);localStorage.removeItem('ftth-gsess')}catch(e){}renderPanel();toast('Testando a chave…');if(await gStart()){if(!map.hasLayer(gsat)){map.removeLayer(baseNow);map.addLayer(gsat);baseNow=gsat;try{localStorage.setItem('ftth-base','Satélite Google')}catch(e){}document.querySelectorAll('.leaflet-control-layers-base label').forEach(l=>{l.querySelector('input').checked=l.textContent.trim()==='Satélite Google'})}toast('Pronto! Satélite do Google ligado')}},
+  async gTest(){toast('Testando a chave…');try{await gSession(true);toast('A chave está funcionando');if(map.hasLayer(gsat))gsat.redraw()}catch(err){toast(err.message)}},
+  gDel(){if(armed!=='gDel'){armed='gDel';return renderPanel()}armed=null;gKey='';gSess=null;try{localStorage.removeItem('ftth-gkey');localStorage.removeItem('ftth-gsess')}catch(e){}if(map.hasLayer(gsat)){map.removeLayer(gsat);map.addLayer(sat);baseNow=sat;document.querySelectorAll('.leaflet-control-layers-base label').forEach(l=>{l.querySelector('input').checked=l.textContent.trim()==='Satélite Esri'})}renderPanel();toast('Chave removida deste aparelho')},
   async expJson(){const fotos={};for(const i of db.items)for(const f of i.props.fotos||[]){const u=await fGet(f.id);if(u)fotos[f.id]=u}download('rede-ftth-'+stamp()+'.json',JSON.stringify(Object.assign({},db,{fotos})),'application/json')},
   expGeo(){download('rede-ftth-'+stamp()+'.geojson',JSON.stringify(toGeo()),'application/geo+json')},
   expKml(){download('rede-ftth-'+stamp()+'.kml',toKml(),'application/vnd.google-earth.kml+xml')},
