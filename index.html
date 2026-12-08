@@ -853,7 +853,8 @@ function openFibDiag(c){const ls=lancesOf(c),n=+c.props.fibras,fpt=+c.props.fpt|
 function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.splitters||[];
  const W=Math.max(680,box.clientWidth-8),RH=22,HH=28,G=16;
  const inFu=l=>fu.some(x=>x.a.c===l.id||x.b.c===l.id),dOk=l=>l.type==='cabo'||(l.type==='drop'&&(inFu(l)||(l.to===it.id&&get(l.from)?.type!=='cliente')));
- const ins=linesAt(it.id).filter(l=>l.to===it.id&&dOk(l)),outs=linesAt(it.id).filter(l=>l.from===it.id&&dOk(l));
+ const _ps=passAt(it),PSany=l=>_ps.some(x=>x.t==='sangria'&&(x.ci===l||x.c===l)),loop=l=>l.from===it.id&&l.to===it.id&&!inFu(l),loops=linesAt(it.id).filter(l=>l.type==='cabo'&&loop(l)&&!PSany(l));
+ const ins=linesAt(it.id).filter(l=>l.to===it.id&&dOk(l)&&!loops.includes(l)),outs=linesAt(it.id).filter(l=>l.from===it.id&&dOk(l)&&!loops.includes(l)&&!(l.to===it.id&&ins.includes(l)));
  const PS=passAt(it).filter(x=>x.t==='sangria'),L2=legsOf(it),FD=it.type!=='ceo'?feedersOf(it):[];
  const U=upOf(it),isIn=new Set(ins.map(l=>l.id)),FK={};U.feed.forEach(k=>{const [id,f]=k.split(':'),l=get(id);if(l)FK[k]=feedOf(it,l,+f)});
  /* papel de cada fibra: 'in' = traz o sinal (esquerda), 'out' = leva o sinal embora (direita) */
@@ -906,7 +907,8 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
   if(K.kind==='caixa')return `<div class="dban feed"><b>Alimentada por ${esc(K.src.name)}</b>${K.spl?' · '+esc(K.spl):''} · pelo ${path}, e entra no <b>${esc(spn)}</b></div>`;
   if(K.kind==='tronco')return `<div class="dban feed"><b>Alimentação (tronco do POP)</b>: ${nm(l,+f)} vem ${K.src?'de <b>'+esc(K.src.name)+'</b>':'do <b>'+esc(K.pop||'POP')+'</b>'} e entra no <b>${esc(spn)}</b>${K.gap?`<br><span class="mut">O desenho do ${esc(l.name)} tem um trecho com ponta solta até o POP. O sinal foi calculado pelo caminho cadastrado.</span>`:''}</div>`;
   return `<div class="dban feed" style="border-color:#d97706"><b>Alimentação</b>: ${nm(l,+f)} entra no <b>${esc(spn)}</b>, mas o caminho até o POP está interrompido: o ${esc(l.name)} tem um trecho com ponta solta (sem caixa). Abra o cabo e use <b>Estender traçado</b> até a caixa.</div>`}).join('');
- const ban=fban+FD.filter(x=>!U.feed.size).map(x=>`<div class="dban">Esta caixa pega o sinal na <b>${esc(x.A.name)}</b>${x.s?` · ${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}`:' · fusão direta'} · por ${x.r.l0?(isAS(x.r.l0)?'fibra AS '+esc(x.r.l0.name)+' F'+x.r.f0:'drop '+esc(x.r.l0.name)):'?'}${x.r.via.filter(v=>v.t==='sangria').length?' · sangrada em '+x.r.via.filter(v=>v.t==='sangria').map(v=>esc(v.box.name)).join(', '):''}</div>`).join('')
+ const lban=loops.length?`<div class="dban" style="border-color:#d97706;background:color-mix(in srgb,#d97706 10%,var(--bg))"><b>Trecho sobrando:</b> ${loops.map(l=>`${esc(l.name)} (${fmtM(lenM(l))})`).join(', ')} começa e termina nesta mesma caixa e não tem fusão. Ele não leva sinal a lugar nenhum; normalmente sobra de uma edição do traçado. ${loops.map(l=>`<button class="btn sm" data-dl="${esc(l.id)}" type="button">Apagar trecho de ${fmtM(lenM(l))}</button>`).join(' ')}</div>`:'';
+ const ban=lban+fban+FD.filter(x=>!U.feed.size).map(x=>`<div class="dban">Esta caixa pega o sinal na <b>${esc(x.A.name)}</b>${x.s?` · ${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}`:' · fusão direta'} · por ${x.r.l0?(isAS(x.r.l0)?'fibra AS '+esc(x.r.l0.name)+' F'+x.r.f0:'drop '+esc(x.r.l0.name)):'?'}${x.r.via.filter(v=>v.t==='sangria').length?' · sangrada em '+x.r.via.filter(v=>v.t==='sangria').map(v=>esc(v.box.name)).join(', '):''}</div>`).join('')
   +L2.spl.filter(q=>isPrin(q.s)&&q.legs.some(g=>g.r&&g.r.box)).map(q=>`<div class="dban b"><b>${esc(splName(q.s,q.k))}</b> deriva o sinal para ${q.legs.filter(g=>g.r&&g.r.box).map(g=>`perna ${g.o} → <b>${esc(g.r.box.name)}</b>${g.r.ratio?' ('+esc(g.r.ratio.split(' + ').pop())+')':''}${dirPill(dirOf(g.r,U))}`).join(' · ')}</div>`).join('')
   +(PS.length?`<div class="dban b">Passam sangradas aqui: ${PS.map(x=>`${esc(x.ci.name)} F${x.ff} → <b>${esc(x.r.box?x.r.box.name:'?')}</b> (sinal da ${esc(x.A.name)})`).join(' · ')}</div>`:'');
  box.innerHTML=ban+`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${lk}${svg}${pl}</svg>`+
@@ -1382,6 +1384,7 @@ $('#bUndo').addEventListener('click',()=>{if(draft&&draft.coords.length){draft.c
  if(!hist.length)return toast('Nada para desfazer');db=JSON.parse(hist.pop());if(sel&&!get(sel))sel=null;save();renderAll();toast('Desfeito')});
 $('#bFit').addEventListener('click',fit);
 $('#dClose').addEventListener('click',()=>{$('#diag').hidden=true});
+$('#dBody').addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(!b)return;const l=get(b.dataset.dl),B=get(sel);if(!l)return;commit();db.items=db.items.filter(i=>i!==l);save();renderAll();if(B)drawDiag(B);toast('Trecho apagado. Use Desfazer se precisar.')});
 $('#dPrint').addEventListener('click',()=>{try{window.print()}catch(e){toast('Use o menu do navegador para imprimir')}});
 /* tema: automático (segue o aparelho) -> claro -> escuro */
 const TH=['auto','light','dark'],THL={auto:'Automático',light:'Claro',dark:'Escuro'};
