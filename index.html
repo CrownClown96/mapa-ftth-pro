@@ -726,12 +726,12 @@ const multi=l=>l.type==='cabo'&&db.items.some(i=>i!==l&&i.type==='cabo'&&i.name=
 function showFib(c,f){fibView={c:c.id,f,list:lancesOf(c).map(l=>({l,st:cfStatus(l,f)}))};drawFib();renderPanel();
  const b=L.latLngBounds([]);fibView.list.forEach(x=>x.l.coords.forEach(p=>b.extend(p)));if(b.isValid())map.fitBounds(b,{padding:[50,50],paddingBottomRight:[50,50+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18})}
 function drawFib(){gFib.clearLayers();if(!fibView)return gFib.remove();gFib.addTo(map);
- if(fibView.tube!=null){if(!map.getPane('legPane'))map.createPane('legPane').style.zIndex=450;const c=get(fibView.c),bn=baseName(c.name),ends={},drawn=new Set();
+ if(fibView.tube!=null){legPane();const c=get(fibView.c),bn=baseName(c.name),ends={},drawn=new Set();
   tubeFibs(c,fibView.tube).forEach(f=>{const F=fullFiber(c,f),ff=fib(f,c);F.segs.forEach(l=>{const own=baseName(l.name)===bn,key=own?l.id:l.id+':'+f;if(drawn.has(key))return;drawn.add(key);
     L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:own?10:8,opacity:.9,interactive:false}).addTo(gFib);L.polyline(l.coords,{pane:'legPane',color:own?'#1565d8':ff.hex,weight:own?6:4,dashArray:isAS(l)?null:'7 6',interactive:false}).addTo(gFib)});
    for(const r of [F.up,F.dn])if(r.box&&r.box.lat!=null)(ends[r.box.id]=ends[r.box.id]||{b:r.box,f:[]}).f.push(f)});
   Object.values(ends).forEach(({b,f})=>L.marker([b.lat,b.lng],{interactive:false,zIndexOffset:5000,icon:L.divIcon({className:'',html:`<div class="flag lg">${esc(b.name)}: F${f.length>4?f.slice(0,4).join(', F')+'…':f.join(', F')}</div>`,iconSize:[0,0]})}).addTo(gFib));return}
- if(fibView.full){if(!map.getPane('legPane'))map.createPane('legPane').style.zIndex=450;const F=fullFiber(get(fibView.c),fibView.f);
+ if(fibView.full){legPane();const F=fullFiber(get(fibView.c),fibView.f);
   F.segs.forEach(l=>{L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(gFib);L.polyline(l.coords,{pane:'legPane',color:l.id===fibView.c?'#f59e0b':'#1565d8',weight:6,dashArray:isAS(l)?null:'7 6',interactive:false}).addTo(gFib)});
   for(const [r,t] of [[F.up,'origem'],[F.dn,'destino']])if(r.box&&r.box.lat!=null)L.marker([r.box.lat,r.box.lng],{interactive:false,zIndexOffset:5000,icon:L.divIcon({className:'',html:`<div class="flag lg">${t}: ${esc(r.box.name)}</div>`,iconSize:[0,0]})}).addTo(gFib);
   F.boxes.forEach(v=>{if(v.box.lat!=null)L.marker([v.box.lat,v.box.lng],{interactive:false,zIndexOffset:4000,icon:L.divIcon({className:'',html:`<div class="flag lg" style="background:#475569">${v.t==='sangria'?'sangrada':v.t==='emenda'?'emenda':v.t==='uso'?'usada aqui':'fusão'}</div>`,iconSize:[0,0]})}).addTo(gFib)});
@@ -947,7 +947,7 @@ function network(s){
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 33 (08/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 34 (08/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1214,11 +1214,13 @@ function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[
  return h}
 const rng=a=>{const o=[];for(let i=0;i<a.length;i++){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i+1?a[i]+'–'+a[j]:j===i+1?a[i]+', '+a[j]:''+a[i]);i=j}return o.join(', ')};
 /* desenha no mapa as pernas da caixa selecionada */
+/* camada dos destaques: precisa ficar dentro da parte do mapa que gira, senão o traço sai do lugar */
+function legPane(){if(!map.getPane('legPane'))map.createPane('legPane',map._rotatePane||undefined).style.zIndex=450}
 function drawLegs(){gLeg.clearLayers();const B=get(sel);if(!B||(B.type!=='ceo'&&B.type!=='cto')){legView=null;return gLeg.remove()}
  if(legView&&legView.box!==B.id)legView=null;const L2=legsOf(B),all=[];
  L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r&&g.r.box)all.push({key:s.k+':'+g.o,lab:(L2.spl.length>1?'S'+(s.k+1)+'.':'P')+g.o,r:g.r})}));
  L2.der.forEach((d,j)=>{if(d.r.box)all.push({key:'d:'+j,lab:'F'+d.i.f+' direta',r:d.r})});
- if(!all.length)return gLeg.remove();gLeg.addTo(map);if(!map.getPane('legPane'))map.createPane('legPane').style.zIndex=450;
+ if(!all.length)return gLeg.remove();gLeg.addTo(map);legPane();
  const show=legView&&legView.key!=='all'?all.filter(x=>x.key===legView.key):all,byBox={};
  for(const x of show){const col=isAS(x.r.l0)?'#1565d8':'#ea580c';
   for(const l of x.r.segs){L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(gLeg);L.polyline(l.coords,{pane:'legPane',color:col,weight:5,opacity:.95,dashArray:isAS(l)?null:'7 6',interactive:false}).addTo(gLeg)}
