@@ -107,7 +107,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .fleg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:4px 12px 8px;font-size:13px}.fl{display:inline-block;width:26px;height:0;vertical-align:middle;margin-right:6px}.fl.o{border-top:4px solid #2563eb}.fl.f{border-top:2px dashed #94a3b8}
 .df{stroke:#334155;stroke-width:1.5}
 .ds{fill:color-mix(in srgb,var(--acc) 16%,var(--bg));stroke:var(--acc);stroke-width:2}
-.dl{fill:none;stroke-width:3}
+.dl{fill:none;stroke-width:3}.dcol{font-size:11px;font-weight:800;letter-spacing:.06em;fill:var(--mut)}.dfeed{font-weight:800;fill:#16a34a}.dir{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;margin-left:6px;white-space:nowrap;color:#fff}.dir.f{background:#0b4fa8}.dir.v{background:#b45309}
 .dlo{fill:none;stroke:rgba(15,23,42,.45);stroke-width:5.5}
 .dpu{fill:var(--acc)}.dpf{fill:var(--bg);stroke:var(--mut);stroke-width:1.5}
 @media print{#app,#hint,#toast,.dbar button{display:none!important}#diag{position:static;display:block!important}#dBody{overflow:visible}#dBody svg{width:100%;height:auto}:root{--bg:#fff;--ink:#000;--soft:#f3f4f6;--line:#ccc;--mut:#444}}
@@ -234,7 +234,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .der2{background:color-mix(in srgb,#0b4fa8 7%,var(--bg))}
 .contb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;margin:0 0 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--sel) 60%,var(--line));background:color-mix(in srgb,var(--sel) 12%,var(--bg));font-size:14px}
 .dban{margin:8px 12px 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#16a34a 10%,var(--bg));border:1px solid color-mix(in srgb,#16a34a 35%,var(--line));font-size:14px}
-.dban.b{background:color-mix(in srgb,#0b4fa8 8%,var(--bg));border-color:color-mix(in srgb,#0b4fa8 35%,var(--line))}
+.dban.feed{border-width:2px;border-color:#16a34a}.dban.b{background:color-mix(in srgb,#0b4fa8 8%,var(--bg));border-color:color-mix(in srgb,#0b4fa8 35%,var(--line))}
 .leg .arr{display:none}.leg .dst{grid-column:2/3}.leg .dst::before{content:'→';color:var(--mut);margin-right:2px}.leg>.via{justify-self:start}.leg .lmap{grid-row:1/3;grid-column:3}.leg .ln{grid-row:1/3}
 .bx{flex:none}.dst .sig{white-space:nowrap;font-size:13px;padding:1px 6px}
 .leg.der{grid-template-columns:minmax(0,1fr) auto}.leg.der .lmap{grid-column:2;grid-row:1/4}.leg.der>*:not(.lmap){grid-column:1}
@@ -855,23 +855,33 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
  const inFu=l=>fu.some(x=>x.a.c===l.id||x.b.c===l.id),dOk=l=>l.type==='cabo'||(l.type==='drop'&&(inFu(l)||(l.to===it.id&&get(l.from)?.type!=='cliente')));
  const ins=linesAt(it.id).filter(l=>l.to===it.id&&dOk(l)),outs=linesAt(it.id).filter(l=>l.from===it.id&&dOk(l));
  const PS=passAt(it).filter(x=>x.t==='sangria'),L2=legsOf(it),FD=it.type!=='ceo'?feedersOf(it):[];
- const used=(id)=>{const s=new Set();fu.forEach(x=>[x.a,x.b].forEach(e=>{if(e.c===id&&+e.f)s.add(+e.f)}));PS.forEach(x=>{if(x.ci.id===id)s.add(x.ff);if(x.c.id===id)s.add(x.f)});return [...s].sort((a,b)=>a-b)};
+ const U=upOf(it),isIn=new Set(ins.map(l=>l.id));
+ /* papel de cada fibra: 'in' = traz o sinal (esquerda), 'out' = leva o sinal embora (direita) */
+ const role={};const setR=(id,f,r)=>{(role[id]=role[id]||{})[+f]=role[id][+f]||r};
+ const upc=(id)=>U.segs.has(id);
+ fu.forEach(x=>{for(const [e,o] of [[x.a,x.b],[x.b,x.a]]){if(!e.c||e.c.startsWith('spl:')||!+e.f)continue;
+  if(o.c&&o.c.startsWith('spl:'))setR(e.c,e.f,+o.f?'out':'in');
+  else if(o.c){const me=isIn.has(e.c),ot=isIn.has(o.c);setR(e.c,e.f,me!==ot?(me?'in':'out'):(upc(e.c)&&!upc(o.c)?'in':upc(o.c)&&!upc(e.c)?'out':(x.a===e?'in':'out')))}}});
+ PS.forEach(x=>{setR(x.ci.id,x.ff,'in');setR(x.c.id,x.f,'out')});
+ const used=(id,side)=>Object.entries(role[id]||{}).filter(([f,r])=>side==null||r===(side==='L'?'in':'out')).map(([f])=>+f).sort((a,b)=>a-b);
+ const sideOf=l=>{const fs=Object.values(role[l.id]||{});return fs.length?[...new Set(fs)]:[isIn.has(l.id)?'in':'out']};
+ const left=[...ins,...outs].filter(l=>sideOf(l).includes('in')),right=[...outs,...ins].filter(l=>sideOf(l).includes('out'));
  const presume=it.type==='cto'&&!fu.length&&ins.length&&sp.length;
  const pos={},links=[];let svg='';
  const dTo=(c,f)=>{const r=follow(c,f,it.id);if(!r.box)return '';const t=r.box.name+(r.ratio?' · '+r.ratio.split(' + ').pop():'');return ' <tspan class="dto">→ '+esc(t.length>22?t.slice(0,21)+'…':t)+'</tspan>'};
- const col=(list,x,side)=>{let y=20;const cw=side==='R'?270:190;for(const c of list){let fs=used(c.id);const fsp=c.type==='drop'?1:+p.fibraSpl||1;if(presume&&side==='L'&&c===ins[0]&&!fs.includes(fsp))fs=[...fs,fsp].sort((a,b)=>a-b);
+ const col=(list,x,side)=>{let y=34;const cw=side==='R'?270:190;for(const c of list){let fs=used(c.id,side);const back=side==='R'?(isIn.has(c.id)||U.segs.has(c.id)||U.boxes.has(c.from===it.id?c.to:c.from)?'volta':(U.segs.size||U.boxes.size?'frente':null)):null;const fsp=c.type==='drop'?1:+p.fibraSpl||1;if(presume&&side==='L'&&c===ins[0]&&!fs.includes(fsp))fs=[...fs,fsp].sort((a,b)=>a-b);
    const h=HH+Math.max(1,fs.length)*RH+8,o=get(c.from===it.id?c.to:c.from);
    svg+=`<g><rect x="${x}" y="${y}" width="${cw}" height="${h}" rx="8" class="dc"/><rect x="${x}" y="${y}" width="${cw}" height="${HH}" rx="8" fill="${capColor(c.props.fibras)}"/><rect x="${x}" y="${y+HH-8}" width="${cw}" height="8" fill="${capColor(c.props.fibras)}"/>
-   <text x="${x+10}" y="${y+19}" class="dh">${c.type==='drop'?'Drop ':''}${esc(c.name)} · ${c.props.fibras} FO</text>
+   <text x="${x+10}" y="${y+19}" class="dh">${c.type==='drop'?'Drop ':''}${esc(c.name)} · ${c.props.fibras} FO</text>${back?`<rect x="${x+cw-92}" y="${y+5}" width="84" height="18" rx="9" fill="${back==='volta'?'#b45309':'#0b4fa8'}"/><text x="${x+cw-50}" y="${y+18}" class="dh" text-anchor="middle" style="font-size:11px">${back==='volta'?'← volta':'→ à frente'}</text>`:''}
    <text x="${x+10}" y="${y+HH+14}" class="dm" ${fs.length?'visibility="hidden"':''}>sem fusões</text>`;
    fs.forEach((f,i)=>{const yy=y+HH+12+i*RH,px=side==='L'?x+cw:x;const ff=fib(f,c);
-    svg+=`${ff.th?`<circle cx="${px}" cy="${yy}" r="10" fill="${ff.th}" class="df"/>`:''}<circle cx="${px}" cy="${yy}" r="7" fill="${ff.hex}" class="df"/><text x="${side==='L'?x+10:x+18}" y="${yy+4}" class="dt">F${f} ${esc(side==='R'?ff.txt.split(' · ').pop():ff.txt)}${side==='R'?dTo(c,f):''}</text>`;
-    pos[c.id+':'+f]={x:px,y:yy,side,hex:ff.hex}});
-   svg+=`<text x="${x+(side==='L'?0:cw)}" y="${y+h+13}" class="dm" text-anchor="${side==='L'?'start':'end'}">${side==='L'?'vem de':'vai para'} ${esc(o?.name||'ponta solta')}</text></g>`;
+    svg+=`${ff.th?`<circle cx="${px}" cy="${yy}" r="10" fill="${ff.th}" class="df"/>`:''}<circle cx="${px}" cy="${yy}" r="7" fill="${ff.hex}" class="df"/><text x="${side==='L'?x+10:x+18}" y="${yy+4}" class="dt">F${f} ${esc(side==='R'?ff.txt.split(' · ').pop():ff.txt)}${side==='R'?dTo(c,f):''}${side==='L'&&U.feed.has(c.id+':'+f)?' <tspan class="dfeed">· tronco</tspan>':''}</text>`;
+    pos[c.id+':'+f]={x:px,y:yy,side,hex:ff.hex,feed:side==='L'&&U.feed.has(c.id+':'+f)}});
+   svg+=`<text x="${x+(side==='L'?0:cw)}" y="${y+h+13}" class="dm" text-anchor="${side==='L'?'start':'end'}">${side==='L'?'vem de':'vai para'} ${esc(o?.name||'fim do cabo')}${back==='volta'?' (volta no sentido do POP)':back==='frente'?' (segue à frente)':''}</text></g>`;
    y+=h+G+10}return y};
- const yL=col(ins,10,'L'),yR=col(outs,W-280,'R');
+ const yL=col(left,10,'L'),yR=col(right,W-280,'R');svg+=`<text x="10" y="16" class="dcol">CHEGA O SINAL</text><text x="${W-10}" y="16" class="dcol" text-anchor="end">SAI DESTA CAIXA</text>`;
  // splitters no meio
- let y=20,ym=0;const cx=Math.round((200+W-280)/2)-60;PS.forEach(x=>{for(const k of [x.ci.id+':'+x.ff,x.c.id+':'+x.f])if(pos[k])y=Math.max(y,pos[k].y+30)});
+ let y=34,ym=0;const cx=Math.round((200+W-280)/2)-60;PS.forEach(x=>{for(const k of [x.ci.id+':'+x.ff,x.c.id+':'+x.f])if(pos[k])y=Math.max(y,pos[k].y+30)});
  sp.forEach((r,k)=>{const n=+r.ratio.split(':')[1];let outsU=[];fu.forEach(x=>[x.a,x.b].forEach(e=>{if(e.c==='spl:'+k&&+e.f>0)outsU.push(+e.f)}));
   const portsMode=it.type==='cto'&&k===sp.length-1;if(portsMode||!outsU.length)outsU=Array.from({length:Math.min(n,it.type==='cto'?+p.portas:n,32)},(_,i)=>i+1);
   outsU=[...new Set(outsU)].sort((a,b)=>a-b);const h=Math.max(56,outsU.length*RH+16);
@@ -883,18 +893,20 @@ function drawDiag(it){const box=$('#dBody'),p=it.props,fu=p.fusoes||[],sp=p.spli
   y+=h+34});
  ym=y;
  const P=(e,k)=>e.c&&(e.c.startsWith('spl:')?pos[e.c+':'+(+e.f)]:pos[e.c+':'+(+e.f)]);
- fu.forEach(x=>{const a=P(x.a),b=P(x.b);if(a&&b)links.push({a,b,hex:a.hex||b.hex||'#64748b'})});
+ const flab=[];fu.forEach(x=>{const a=P(x.a),b=P(x.b);if(a&&b){const fd=(a.feed&&b.side==='M')||(b.feed&&a.side==='M');links.push({a,b,hex:a.hex||b.hex||'#64748b',feed:fd});if(fd&&Math.abs(a.x-b.x)>260){const q=a.feed?a:b,m=a.feed?b:a;flab.push({x:q.x+(m.x-q.x)*.35,y:q.y+(m.y-q.y)*.35-9})}}});
  if(presume){const a=pos[ins[0].id+':'+(ins[0].type==='drop'?1:+p.fibraSpl||1)],b=pos['spl:0:0'];if(a&&b)links.push({a,b,hex:a.hex,dash:1})}
  const plab=[];PS.forEach(x=>{const a=pos[x.ci.id+':'+x.ff],b=pos[x.c.id+':'+x.f];if(a&&b){links.push({a,b,hex:a.hex||'#64748b',dash:1});plab.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2-5,t:'sangrada → '+(x.r.box?x.r.box.name:'?')})}});
  const H=Math.max(yL,yR,ym)+20;
  const curve=(a,b)=>{const dx=Math.max(60,Math.abs(b.x-a.x)/2),s1=a.x<=b.x?1:-1;return `M${a.x} ${a.y} C${a.x+s1*dx} ${a.y} ${b.x-s1*dx} ${b.y} ${b.x} ${b.y}`};
- const lk=links.map(l=>`<path d="${curve(l.a,l.b)}" class="dlo"/><path d="${curve(l.a,l.b)}" stroke="${l.hex}" class="dl" ${l.dash?'stroke-dasharray="6 5"':''}/>`).join('');
+ const lk=links.map(l=>`<path d="${curve(l.a,l.b)}" class="dlo" ${l.feed?'style="stroke-width:11"':''}/><path d="${curve(l.a,l.b)}" stroke="${l.hex}" class="dl" ${l.feed?'style="stroke-width:7"':''} ${l.dash?'stroke-dasharray="6 5"':''}/>`).join('')+flab.map(q=>`<text x="${q.x}" y="${q.y}" class="dm" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:800;fill:#16a34a">ALIMENTAÇÃO · TRONCO DO POP</text>`).join('');
  const pl=plab.map(q=>`<text x="${q.x}" y="${q.y}" class="dm" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:700">${esc(q.t)}</text>`).join('');
- const ban=FD.map(x=>`<div class="dban">Esta caixa pega o sinal na <b>${esc(x.A.name)}</b>${x.s?` · ${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}`:' · fusão direta'} · por ${x.r.l0?(isAS(x.r.l0)?'fibra AS '+esc(x.r.l0.name)+' F'+x.r.f0:'drop '+esc(x.r.l0.name)):'?'}${x.r.via.filter(v=>v.t==='sangria').length?' · sangrada em '+x.r.via.filter(v=>v.t==='sangria').map(v=>esc(v.box.name)).join(', '):''}</div>`).join('')
-  +L2.spl.filter(q=>isPrin(q.s)&&q.legs.some(g=>g.r&&g.r.box)).map(q=>`<div class="dban b"><b>${esc(splName(q.s,q.k))}</b> deriva o sinal para ${q.legs.filter(g=>g.r&&g.r.box).map(g=>`perna ${g.o} → <b>${esc(g.r.box.name)}</b>${g.r.ratio?' ('+esc(g.r.ratio.split(' + ').pop())+')':''}`).join(' · ')}</div>`).join('')
+ const fban=[...U.feed].map(k=>{const [id,f]=k.split(':'),l=get(id);if(!l)return '';const r=follow(l,+f,it.id),src=r.box?r.box.name:'?';let sk=null;fu.forEach(x=>{for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c===id&&+e.f===+f&&o.c&&o.c.startsWith('spl:'))sk=+o.c.slice(4)});const spn=sk!=null&&sp[sk]?splName(sp[sk],sk):'splitter';
+  return `<div class="dban feed"><b>Alimentação (tronco)</b>: ${dot(fib(+f,l).hex)}${esc(l.name)} F${f} ${esc(fib(+f,l).txt.split(' · ').pop())} vem de <b>${esc(src)}</b>${r.box&&r.box.type==='pop'?'':' (sinal do POP)'} e entra no <b>${esc(spn)}</b></div>`}).join('');
+ const ban=fban+FD.filter(x=>!U.feed.size).map(x=>`<div class="dban">Esta caixa pega o sinal na <b>${esc(x.A.name)}</b>${x.s?` · ${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}`:' · fusão direta'} · por ${x.r.l0?(isAS(x.r.l0)?'fibra AS '+esc(x.r.l0.name)+' F'+x.r.f0:'drop '+esc(x.r.l0.name)):'?'}${x.r.via.filter(v=>v.t==='sangria').length?' · sangrada em '+x.r.via.filter(v=>v.t==='sangria').map(v=>esc(v.box.name)).join(', '):''}</div>`).join('')
+  +L2.spl.filter(q=>isPrin(q.s)&&q.legs.some(g=>g.r&&g.r.box)).map(q=>`<div class="dban b"><b>${esc(splName(q.s,q.k))}</b> deriva o sinal para ${q.legs.filter(g=>g.r&&g.r.box).map(g=>`perna ${g.o} → <b>${esc(g.r.box.name)}</b>${g.r.ratio?' ('+esc(g.r.ratio.split(' + ').pop())+')':''}${dirPill(dirOf(g.r,U))}`).join(' · ')}</div>`).join('')
   +(PS.length?`<div class="dban b">Passam sangradas aqui: ${PS.map(x=>`${esc(x.ci.name)} F${x.ff} → <b>${esc(x.r.box?x.r.box.name:'?')}</b> (sinal da ${esc(x.A.name)})`).join(' · ')}</div>`:'');
  box.innerHTML=ban+`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${lk}${svg}${pl}</svg>`+
-  `<p class="mut" style="margin:8px 12px">${W>box.clientWidth?'Arraste para o lado para ver o diagrama inteiro, ou deite o celular. ':''}Esquerda: cabos que chegam. Direita: cabos que saem. Linhas coloridas: fusões (cor da fibra). ${presume?'Linha tracejada: ligação presumida, sem fusão cadastrada.':''} ${!fu.length&&!presume?'Esta caixa ainda não tem fusões cadastradas.':''}</p>`}
+  `<p class="mut" style="margin:8px 12px">${W>box.clientWidth?'Arraste para o lado para ver o diagrama inteiro, ou deite o celular. ':''}Esquerda: fibras que trazem o sinal (linha grossa = tronco do POP que alimenta o splitter). Direita: fibras que levam o sinal desta caixa; <b>→ à frente</b> segue para longe do POP, <b>← volta</b> retorna no sentido do POP. Linhas coloridas: fusões (cor da fibra). ${presume?'Linha tracejada: ligação presumida, sem fusão cadastrada.':''} ${!fu.length&&!presume?'Esta caixa ainda não tem fusões cadastradas.':''}</p>`}
 const lvl=v=>v>-8?['#d97706','alto demais (saturação)']:v>=-25?['#16a34a','bom']:v>=-27?['#d97706','limite']:['#dc2626','ruim'];
 const badge=v=>{const [c,t]=lvl(v);return `<span class="sig" style="--c:${c}"><b>${dbm(v)}</b> ${t}</span>`};
 function sigInfo(r){if(!r)return '';const c=get(r.c);return `Vem do ${esc(r.pop)} por ${esc(c?.name||'?')}${c&&c.type==='cabo'?` fibra ${r.f} (${fib(r.f,c).txt})`:''} · ${fmtM(r.dist)} de cabo · ${r.fus} fus${r.fus===1?'ão':'ões'} · ${r.spl} splitter${r.spl===1?'':'s'}${r.spl?` (${r.sl.toFixed(1).replace('.',',')} dB)`:''}`}
@@ -1140,6 +1152,17 @@ function destHtml(r,opt={}){if(!r.box)return `<span class="dst none">${esc(r.end
  const pass=r.via.filter(v=>v.t==='sangria'||v.t==='emenda').map(v=>esc(v.box.name));
  return `<span class="dst"><button class="dname" data-sel="${esc(B.id)}" type="button"><i class="bx" style="background:${T[t].c}">${t==='derivacao'?'D':isMix(B)?'CE':T[t].ch}</i>${esc(B.name)}</button> <span class="mut">${t==='cto'&&sub.length?'':kind+(sub.length?' · ':'')}${sub.join(' · ')}${r.pres?' (presumido)':''}</span>${r.fixF?`<button class="btn sm pri" data-a="useSplF" data-id="${esc(B.id)}" data-k="${r.fixF}" type="button">Usar F${r.fixF} no splitter da ${esc(B.name)}</button>`:''}${q?' '+badge(q.p):''}${pass.length||via.length?`<span class="mut vp">${pass.length?'passa por '+pass.join(', '):''}${pass.length&&via.length?' · ':''}${via.join(' · ')}</span>`:''}</span>`}
 /* tudo que sai da caixa: pernas dos splitters e fusões diretas (derivações) */
+/* caminho de onde vem o sinal desta caixa (trechos e caixas até o POP), para saber se uma saída vai à frente ou volta */
+function upOf(B){const U={boxes:new Set(),segs:new Set(),feed:new Set()};const fu=B.props.fusoes||[];
+ const add=r=>{if(!r)return;r.segs.forEach(l=>U.segs.add(l.id));r.via.forEach(v=>U.boxes.add(v.box.id));if(r.box)U.boxes.add(r.box.id)};
+ for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c&&e.c.startsWith('spl:')&&!+e.f&&o.c&&!o.c.startsWith('spl:')){const l=get(o.c);if(l&&(l.from===B.id||l.to===B.id)){U.feed.add(l.id+':'+(+o.f));add(follow(l,+o.f,B.id))}}
+ if(B.type!=='ceo')for(const x of feedersOf(B)){U.boxes.add(x.A.id);x.r.via.forEach(v=>U.boxes.add(v.box.id));x.r.segs.forEach(l=>U.segs.add(l.id))}
+ if(!U.segs.size){const rq=recOf(B);if(rq)for(let n=rq.tr;n;n=n.prev){if(n.box)U.boxes.add(n.box.id||n.box);if(n.c)U.segs.add(n.c.id||n.c)}}
+ U.boxes.delete(B.id);return U}
+function dirOf(r,U){if(!r||!r.segs||!r.segs.length||!U||(!U.segs.size&&!U.boxes.size))return null;
+ if(r.segs.some(l=>U.segs.has(l.id))||r.via.some(v=>U.boxes.has(v.box.id))||(r.box&&U.boxes.has(r.box.id)))return 'volta';return 'frente'}
+const dirPill=d=>d==='volta'?'<span class="dir v" title="Esta saída volta pelo caminho de onde vem o sinal (sentido do POP)">← volta</span>':d==='frente'?'<span class="dir f" title="Esta saída segue para frente, para longe do POP">→ à frente</span>':'';
+let curU=null;
 function legsOf(B){const fu=B.props.fusoes||[],sp=B.props.splitters||[],out={spl:[],der:[]};
  const ends=(c,f)=>{const r=[];for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c===c&&+e.f===+f&&o.c)r.push(o);return r};
  const presume=B.type==='cto'&&!fu.length&&sp.length;
@@ -1197,10 +1220,10 @@ function srcHtml(s,B){const x=s.src;if(!x)return `<span class="mut">Entrada sem 
  const ff=isAS(x.l)?fib(x.f,x.l):null;return `Entrada ← ${isAS(x.l)?`<span class="via as">${dot(ff.hex)}${esc(x.l.name)} F${x.f} ${esc(ff.txt.split(' · ').pop())}</span>`:`<span class="via dr">Drop ${esc(x.l.name)}</span>`} ${(()=>{const fq=B.type==='cto'?feedersOf(B)[0]:null,o=fq?{A:fq.A,pass:fq.r.via.filter(v=>v.t==='sangria'||v.t==='emenda').map(v=>v.box)}:B.type==='cto'?sigOrigin(B):null;return o&&o.A!==x.from&&!o.pop?`sinal da <b>${esc(o.A.name)}</b>${o.pass.length?' · passa sangrada por '+o.pass.map(b=>esc(b.name)).join(', '):''}`:`vem de <b>${esc(x.from?.name||'ponta solta')}</b>`})()}${x.pres?' <span class="mut">(presumida)</span>':''}`}
 function legRow(B,s,g){const id=s.k+':'+g.o,on=legView&&legView.box===B.id&&legView.key===id;
  if(g.casc!=null)return `<div class="leg casc"><b class="ln">${g.o}</b><span class="via sp">Splitter S${g.casc+1} ${esc(g.ratio||'')}</span><span class="mut">cascata nesta mesma caixa (veja abaixo)</span></div>`;
- const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
+ const r=g.r;return `<div class="leg ${on?'on':''}"><b class="ln">${g.o}</b>${medHtml(r)}<span class="arr">→</span>${destHtml(r).replace(/<\/span>$/,dirPill(dirOf(r,curU))+'</span>')}<button class="btn sm lmap" data-a="legMap" data-k="${id}" title="Ver no mapa">Mapa</button></div>`}
 function sigFeedHtml(it){const o=sigOrigin(it);if(!o)return '';const s=o.k>=0?(o.A.props.splitters||[])[o.k]:null;
  return `<div class="feed"><span class="mut">Recebe sinal de</span> <button class="dname" data-sel="${esc(o.A.id)}" type="button"><i class="bx" style="background:${T[o.A.type].c}">${isMix(o.A)?'CE':T[o.A.type].ch}</i>${esc(o.A.name)}</button> ${o.pop?`<span class="via">direto da OLT${o.port?' · '+esc(o.port):''}</span>`:`<span class="via sp">${s?esc(splName(s,o.k)):'splitter '+esc(o.ratio||'')}</span>`}${o.pass.length?`<span class="mut" style="flex-basis:100%">passando por ${o.pass.map(b=>esc(b.name)).join(' → ')}${o.est?' · caminho presumido (falta cadastrar alguma fusão no caminho)':''}</span>`:''}</div>`}
-function ligSec(it){const L2=legsOf(it);const fd=it.type!=='ceo'?feedersOf(it):[],sf=!fd.length&&it.type!=='ceo'?sigFeedHtml(it):'',ps=passAt(it),cb=contBanner(it);
+function ligSec(it){const L2=legsOf(it);curU=upOf(it);const fd=it.type!=='ceo'?feedersOf(it):[],sf=!fd.length&&it.type!=='ceo'?sigFeedHtml(it):'',ps=passAt(it),cb=contBanner(it);
  if(!L2.spl.length&&!L2.der.length&&!fd.length&&!ps.length&&!cb&&!sf)return '';
  let h=`<div class="sec lig"><h3>Ligações desta caixa <button class="btn sm" data-a="legMap" data-k="all">Ver todas no mapa</button></h3><p class="mut" style="margin:-4px 0 8px">Para onde vai cada perna dos splitters e cada fusão.</p>`+cb;
  h+=sf;if(fd.length)h+=fd.map(x=>`<div class="feed"><span class="mut">Alimentada por</span> <button class="dname" data-sel="${esc(x.A.id)}" type="button"><i class="bx" style="background:${T[x.A.type].c}">${isMix(x.A)?'CE':T[x.A.type].ch}</i>${esc(x.A.name)}</button> ${x.s?`<span class="via sp">${esc(splName(x.s.s,x.s.k))} · perna ${x.g.o}</span>`:`<span class="via">fusão direta (sem splitter)</span>`} por ${medHtml(x.r)}${x.r.fixF?`<span class="mut" style="flex-basis:100%">O sinal chega na F${x.r.fixF}, mas o splitter desta CTO está na F${+it.props.fibraSpl||1}.</span><button class="btn sm pri" data-a="useSplF" data-id="${esc(it.id)}" data-k="${x.r.fixF}" type="button">Usar F${x.r.fixF} no splitter</button>`:''}</div>`).join('');
