@@ -217,7 +217,7 @@ header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:6px}
 .bx{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#fff;font:700 10px system-ui,sans-serif;font-style:normal}
 .feed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;margin:0 0 10px;border-radius:10px;background:color-mix(in srgb,#16a34a 10%,var(--bg));border:1px solid color-mix(in srgb,#16a34a 35%,var(--line));font-size:14px}
 .lmap{height:26px;padding:0 8px;font-size:12px}
-.flag.lg{background:#1565d8;transform:translate(-50%,55%)}
+.flag.lg{background:#1565d8;transform:translate(-50%,55%)}.flag.lg.ent{background:#16a34a;transform:translate(-50%,-170%)}
 .trow.flash{outline:2px solid var(--sel)}
 .fv.full{border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line))}
 .fend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;padding:8px;border-radius:8px;background:var(--bg)}
@@ -984,7 +984,7 @@ function network(s){
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 46 (08/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 47 (08/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1273,17 +1273,30 @@ function ligSec(it){const L2=legsOf(it);curU=upOf(it);const fd=it.type!=='ceo'?f
  if(L2.der.length)h+=`<div class="splc"><div class="sph"><span class="tri der">F</span><b>Fusões diretas</b><span class="mut">fibra que segue sem passar por splitter</span></div>${L2.der.map((d,j)=>{const ff=isAS(d.i.l)?fib(d.i.f,d.i.l):null;const id='d:'+j,on=legView&&legView.box===it.id&&legView.key===id;
   return `<div class="leg der ${on?'on':''}"><span class="via ${isAS(d.i.l)?'as':'dr'}" style="justify-self:start">${ff?dot(ff.hex):''}${esc(d.i.l.name)} F${d.i.f} chega de ${esc(d.i.from?.name||'ponta')}</span><span class="arr">→</span>${medHtml(d.r)}<span class="arr">→</span>${destHtml(d.r)}<button class="btn sm lmap" data-a="legMap" data-k="${id}">Mapa</button></div>`}).join('')}</div>`;
  if(ps.length)h+=`<div class="splc"><div class="sph"><span class="tri der">↔</span><b>Passam sangradas aqui</b><span class="mut">fibra com sinal que atravessa esta caixa sem fusão</span></div>${ps.map(x=>{const ff=fib(x.ff,x.ci);return `<div class="leg der"><span class="via as" style="justify-self:start">${dot(ff.hex)}${esc(x.ci.name)} F${x.ff}${x.c!==x.ci&&x.c.name!==x.ci.name?' → '+esc(x.c.name)+' F'+x.f:''}</span><span class="mut">${x.t==='sangria'?'sangrada':x.t==='troca'?'fusão F'+x.ff+'→F'+x.f:'emenda'}${x.pres?' (presumida)':''} · sinal do <b>${esc(x.A.name)}</b> ${esc(x.lab)}</span>${destHtml(x.r)}</div>`}).join('')}</div>`;
- h+=`<p class="mut" style="margin:6px 0 0"><span class="via as" style="font-size:12px">Fibra AS</span> = fibra do cabo · <span class="via dr" style="font-size:12px">Drop</span> = cabo drop · toque no nome da caixa para abrir, ou em Mapa para ver o caminho.</p></div>`;
+ h+=`<p class="mut" style="margin:6px 0 0"><span class="via as" style="font-size:12px">Fibra AS</span> = fibra do cabo · <span class="via dr" style="font-size:12px">Drop</span> = cabo drop · toque no nome da caixa para abrir, ou em Mapa para ver o caminho. No mapa, a linha <b style="color:#16a34a">verde</b> é o caminho que traz o sinal até a entrada do splitter, e o círculo <b style="color:#7c3aed">roxo</b> marca as CTOs que recebem sinal desta caixa.</p></div>`;
  return h}
 const rng=a=>{const o=[];for(let i=0;i<a.length;i++){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i+1?a[i]+'–'+a[j]:j===i+1?a[i]+', '+a[j]:''+a[i]);i=j}return o.join(', ')};
 /* desenha no mapa as pernas da caixa selecionada */
 /* camada dos destaques: precisa ficar dentro da parte do mapa que gira, senão o traço sai do lugar */
 function legPane(){if(!map.getPane('legPane'))map.createPane('legPane',map._rotatePane||undefined).style.zIndex=450}
+/* caminho que traz o sinal até a entrada do splitter desta caixa: desde a caixa do splitter anterior (ou desde o POP) */
+function feedPath(B){const r=SIG.port[B.id]||SIG.box[B.id];if(!r||!r.tr)return null;const st=traceSteps(r).filter(n=>!(n.t==='spl'&&n.box===B.id));let k=-1;st.forEach((n,i)=>{if(n.t==='spl')k=i});let pa=st.slice(k+1).filter(n=>n.t==='arr'&&n.c&&get(n.c));if(!pa.length)return null;let A=k>=0?get(st[k].box):get((st.find(n=>n.t==='pop')||{}).box);
+ /* direto do POP: acende só o último cabo/drop (o que chega na entrada), não o tronco inteiro */
+ if(k<0){const nm=get(pa[pa.length-1].c).name;let j=pa.length-1;while(j>0&&get(pa[j-1].c).name===nm)j--;if(j>0){A=get(pa[j-1].box)||A;pa=pa.slice(j)}}
+ return {A,segs:pa.map(n=>get(n.c))}}
+/* CTOs que recebem sinal por um splitter desta caixa */
+function servedBy(B){return db.items.filter(c=>c.type==='cto'&&c.id!==B.id&&c.lat!=null).filter(c=>{const r=SIG.port[c.id]||SIG.box[c.id];return r&&r.tr&&traceSteps(r).some(n=>n.t==='spl'&&n.box===B.id)})}
 function drawLegs(){gLeg.clearLayers();const B=get(sel);if(!B||(B.type!=='ceo'&&B.type!=='cto')){legView=null;return gLeg.remove()}
+ /* no rastreio, só o caminho até a OLT fica aceso */
+ if(trace&&trace.id===B.id)return gLeg.remove();
  if(legView&&legView.box!==B.id)legView=null;const L2=legsOf(B),all=[];
+ const fp=feedPath(B),sv=legView?[]:servedBy(B);
  L2.spl.forEach(s=>s.legs.forEach(g=>{if(g.r&&g.r.box)all.push({key:s.k+':'+g.o,lab:(L2.spl.length>1?'S'+(s.k+1)+'.':'P')+g.o,r:g.r})}));
  L2.der.forEach((d,j)=>{if(d.r.box)all.push({key:'d:'+j,lab:'F'+d.i.f+' direta',r:d.r})});
- if(!all.length)return gLeg.remove();gLeg.addTo(map);legPane();
+ if(!all.length&&!fp&&!sv.length)return gLeg.remove();gLeg.addTo(map);legPane();
+ if(fp&&!legView){for(const l of fp.segs){L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:11,opacity:.9,interactive:false}).addTo(gLeg);L.polyline(l.coords,{pane:'legPane',color:'#16a34a',weight:7,opacity:.95,dashArray:l.type==='drop'?'7 6':null,interactive:false}).addTo(gLeg)}
+  if(fp.A&&fp.A.lat!=null)L.marker([fp.A.lat,fp.A.lng],{interactive:false,zIndexOffset:5000,icon:L.divIcon({className:'',html:`<div class="flag lg ent">Entrada ← ${esc(fp.A.name)}</div>`,iconSize:[0,0]})}).addTo(gLeg)}
+ for(const c of sv)L.circleMarker([c.lat,c.lng],{pane:'legPane',radius:17,color:'#7c3aed',weight:4,fill:true,fillColor:'#7c3aed',fillOpacity:.18,interactive:false}).addTo(gLeg);
  const show=legView&&legView.key!=='all'?all.filter(x=>x.key===legView.key):all,byBox={};
  for(const x of show){const col=isAS(x.r.l0)?'#1565d8':'#ea580c';
   for(const l of x.r.segs){L.polyline(l.coords,{pane:'legPane',color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(gLeg);L.polyline(l.coords,{pane:'legPane',color:col,weight:5,opacity:.95,dashArray:isAS(l)?null:'7 6',interactive:false}).addTo(gLeg)}
@@ -1356,14 +1369,14 @@ document.addEventListener('click',e=>{
   ext(){startExt(it)},
   diag(){openDiag(it)},
   fdiag(){openFibDiag(it)},
-  trace(){startTrace(it)},
-  traceRam(){startTrace(it,true)},
-  legMap(){const k=e.target.closest('[data-k]').dataset.k;legView=legView&&legView.box===it.id&&legView.key===k?null:{box:it.id,key:k};drawLegs();renderPanel();if(!legView)select(it.id,true)},
+  trace(){startTrace(it);drawLegs()},
+  traceRam(){startTrace(it,true);drawLegs()},
+  legMap(){const k=e.target.closest('[data-k]').dataset.k;if(trace){trace=null;drawTrace()}legView=legView&&legView.box===it.id&&legView.key===k?null:{box:it.id,key:k};drawLegs();renderPanel();if(!legView)select(it.id,true)},
   useSplF(){const el=e.target.closest('[data-k]'),B=get(el.dataset.id);if(!B)return;commit();B.props.fibraSpl=+el.dataset.k;save();renderAll();toast(`${B.name}: splitter agora alimentado pela F${el.dataset.k}`)},
   contJoin(){contJoin(get(e.target.closest('[data-id]').dataset.id))},
   contNo(){const B=get(e.target.closest('[data-id]').dataset.id);commit();B.props.naoUnir=true;save();renderPanel();toast('Ok, ficam como cabos diferentes')},
   legAdd(){const [k,o]=e.target.closest('[data-k]').dataset.k.split(':').map(Number);commit();it.props.fusoes.push({a:{c:'spl:'+k,f:o},b:{c:'',f:0}});save();renderAll();const r=[...pb.querySelectorAll('.trow:not(.s)')].pop();if(r){r.scrollIntoView({block:'center'});r.classList.add('flash')}toast(`Perna ${o} do S${k+1}: escolha o cabo (fibra AS) ou o drop e a fibra na nova fusão`)},
-  untrace(){trace=null;drawTrace();renderPanel()},
+  untrace(){trace=null;drawTrace();drawLegs();renderPanel()},
   here(){withGps(p=>{commit();moveNode(it,p[0],p[1]);save();renderAll();map.setView(p,19);toast('Posição atualizada pelo GPS')})},
   del(){if(armed!=='del'){armed='del';return renderPanel()}commit();db.items=db.items.filter(i=>i!==it);
    for(const l of db.items){if(l.from===it.id)l.from=null;if(l.to===it.id)l.to=null;if(l.props.ocup)for(const k in l.props.ocup)if(l.props.ocup[k]===it.id)delete l.props.ocup[k]}
