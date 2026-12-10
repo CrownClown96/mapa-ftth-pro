@@ -672,7 +672,9 @@ function calcSignal(){
    else others.forEach(l=>sameB(l)?st.push({...s,c:l,from:bid,P,dist:cur.dist}):st.push({...s,c:l,from:bid,P:P-PW.fusao,dist:cur.dist,fus:s.fus+1,est:true}));
    continue}
   let hit=false;
-  for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]]){if(e.c!==c.id||+e.f!==s.f||!o.c)continue;hit=true;
+  /* trecho "morto" do mesmo cabo (ponta solta ou as duas pontas nesta caixa) não traz sinal: a fusão feita nele vale para o trecho que chega */
+  const dead=id=>{const l=get(id);if(!l||l===c||l.type!=='cabo'||!sameB(l)||(l.from!==bid&&l.to!==bid))return false;const o=l.from===bid?l.to:l.from;return !o||!get(o)||o===bid};
+  for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]]){if((e.c!==c.id&&!dead(e.c))||+e.f!==s.f||!o.c)continue;hit=true;
    if(o.c.startsWith('spl:')){if(!+o.f)viaSplit(+o.c.slice(4),P-PW.fusao,false)}
    else{const l=get(o.c);if(l)st.push({...s,c:l,f:+o.f,from:bid,P:P-PW.fusao,dist:cur.dist,fus:s.fus+1})}}
   /* fibra sem fusão nesta caixa = sangrada: segue no mesmo cabo, sem perda */
@@ -929,8 +931,11 @@ function sigSec(it){const t=it.type;let h='<div class="sec"><h3>Sinal estimado</
  if(!r)return h+brokenHint(it)+`<p class="mut" style="margin:0">Sem caminho até um POP. Ligue os cabos até o POP (e cadastre as fusões) para calcular.</p></div>`;
  if(t==='cto'&&SIG.port[it.id])h+=`<p style="margin:0 0 6px">Nas portas da CTO: ${badge(r.p)}</p>`;
  else if(t==='cliente')h+=`<p style="margin:0 0 6px">Na ONU do cliente: ${badge(r.p)}</p>`;
- else h+=`<p style="margin:0 0 6px">Chegando na caixa (melhor fibra): <b>${dbm(r.p)}</b></p>`;
- if(t==='cto'&&!SIG.port[it.id])h+=`<p style="margin:0 0 6px;color:#c2410c">A fibra ${+it.props.fibraSpl||1} do splitter não está chegando com sinal. Cadastre a fusão dela na caixa anterior ou escolha outra fibra.</p>`;
+ else h+=`<p style="margin:0 0 6px">Sinal chegando na caixa: <b>${dbm(r.p)}</b></p>`;
+ if(t==='cto'&&!SIG.port[it.id]){const c=get(r.c),cf=c&&c.type==='cabo'?`${esc(c.name)} F${r.f} (${esc(fib(r.f,c).txt.split(' · ').pop())})`:esc(c?.name||'');const fu=it.props.fusoes||[];
+  h+=`<div class="contb" style="display:block"><b>O sinal chega nesta caixa, mas não chega nas portas.</b> `+(fu.length
+   ?`O sinal vem pelo <b>${cf}</b>, mas essa fibra não está ligada na entrada do splitter. Na lista <b>Fusões</b>, ligue <b>${cf}</b> → <b>Entrada do S1</b> (ou do splitter que alimenta as portas).`
+   :`O sinal vem pelo <b>${cf}</b>, mas o splitter desta CTO está marcado na F${+it.props.fibraSpl||1}.${c&&c.type==='cabo'?` <button class="btn sm pri" data-a="useSplF" data-id="${esc(it.id)}" data-k="${r.f}" type="button">Usar F${r.f} no splitter</button>`:''}`)+`</div>`}
  if(t==='ceo')(it.props.splitters||[]).forEach((x,k)=>{const q=SIG.spl[it.id+':'+k];h+=`<p style="margin:0 0 6px">Saídas do S${k+1} (${x.ratio}): ${q?badge(q.p):'<span class="mut">sem fibra chegando na entrada</span>'}</p>`});
  h+=`<p class="mut" style="margin:0">${sigInfo(r)}.</p>`;
  if(r.est)h+=`<p class="mut" style="margin:6px 0 0">⚑ Estimativa: faltam fusões cadastradas em alguma caixa do caminho. Considerei emenda reta (mesma fibra) nas CEOs e, nas CTOs, a fibra escolhida indo para o splitter e as demais passando direto.</p>`;
@@ -972,7 +977,7 @@ function network(s){
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 41 (08/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 42 (08/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
