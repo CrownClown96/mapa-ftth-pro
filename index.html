@@ -984,17 +984,41 @@ function pathBar(it,L2,NS){const r=SIG.port[it.id]||SIG.box[it.id],up=[];let pon
  return h+`</div></div>`}
 /* diagrama estendido: cada caixa do caminho até o POP (CEO) ou até a CEO do ramal (CTO) */
 function extHtml(it){const r=SIG.port[it.id]||SIG.box[it.id];if(!r)return `<div class="dban" style="border-color:#d97706">Não há caminho cadastrado até o POP para estender.</div>`;
- let st=traceSteps(r);if(it.type==='cto'&&!isMix(it)){const k=ramalCut(it,r);if(k>=0)st=st.slice(Math.max(0,k-1))}
- const cards=[];let cur=null;
+ let st=traceSteps(r);const toCeo=it.type==='cto'&&!isMix(it);if(toCeo){const k=ramalCut(it,r);if(k>=0)st=st.slice(Math.max(0,k-1))}
+ /* grupos: uma caixa por grupo, com o cabo que chega nela */
+ const G=[];let cur=null;
  for(const n of st){const B=get(n.box);
-  if(n.t==='pop'){cur={B,rows:[`OLT ${esc(n.port||'')}`,`sai com <b>${dbm(n.P)}</b>`]};cards.push(cur);continue}
-  if(n.t==='arr'){const c=get(n.c),cab=c?(c.type==='drop'?'drop '+esc(c.name):esc(c.name)+' F'+n.f+' '+dot(fib(n.f,c).hex)):'?';cards.push({cab:`<b>${cab}</b>${fmtM(n.len)}`});cur={B,rows:[`chega com <b>${dbm(n.P)}</b>`]};cards.push(cur);continue}
-  if(n.t==='spl'&&cur&&cur.B===B){const sp=B&&(B.props.splitters||[])[n.k];cur.rows.push(`${sp?esc(splName(sp,n.k)):'splitter '+esc(n.ratio)} → <b>${dbm(n.P)}</b>`)}}
- /* caixas onde a fibra só passa: marca como sangria */
- const out=[];cards.forEach((c,i)=>{if(c.cab){out.push(`<div class="xcab">${c.cab}<span>→</span></div>`);return}
-  const B=c.B,me=B===it,pass=!me&&c.rows.length===1&&B&&B.type!=='pop',n=B&&B.type!=='pop'?netSt(B):null;
-  out.push(`<div class="xbox${me?' me':''}${pass?' pass':''}${n&&n.st==='off'?' off':''}"><button type="button" class="dname" ${me?'':`data-dg="${esc(B?.id||'')}"`}><i class="bx" style="background:${T[B?.type||'cto'].c}">${B&&isMix(B)?'CE':T[B?.type||'cto'].ch}</i>${esc(B?.name||'?')}</button>${c.rows.map(x=>`<span>${x}</span>`).join('')}${pass?'<span class="mut">passa direto (sangria)</span>':''}${me?'<span class="mut">esta caixa (diagrama abaixo)</span>':''}</div>`)});
- return `<div class="dext"><div class="mut" style="margin-bottom:6px">${it.type==='cto'&&!isMix(it)?'Caminho do sinal desde a CEO do ramal até esta CTO':'Caminho do sinal desde o POP até esta caixa'}. Toque numa caixa para abrir o diagrama dela.</div><div class="xrow">${out.join('')}</div></div>`}
+  if(n.t==='pop'){cur={B,pop:1,port:n.port,out:n.P,spl:[]};G.push(cur);continue}
+  if(n.t==='arr'){const c=get(n.c);cur={B,cab:{c,f:n.f,len:n.len,Pin:n.Pin},inP:n.P,spl:[]};G.push(cur);continue}
+  if(n.t==='spl'&&cur&&cur.B===B)cur.spl.push(n)}
+ /* perna usada e potência de saída: olha o cabo do grupo seguinte */
+ G.forEach((g,i)=>{const nx=G[i+1];g.outP=nx&&nx.cab?nx.cab.Pin:null;if(!nx||!nx.cab||!g.B||g.pop)return;const fu=g.B.props.fusoes||[];
+  for(const x of fu)for(const [e,o] of [[x.a,x.b],[x.b,x.a]])if(e.c===nx.cab.c?.id&&+e.f===nx.cab.f&&o.c){if(o.c.startsWith('spl:')&&+o.f)g.leg=+o.f;else if(!o.c.startsWith('spl:'))g.fz=get(o.c)}
+  if(!g.spl.length&&!g.fz&&g.cab&&nx.cab.c&&g.cab.c)g.pass=String(nx.cab.c.name).replace(/\/\d+$/,'')===String(g.cab.c.name).replace(/\/\d+$/,'')&&nx.cab.f===g.cab.f});
+ const NS=netSt(it),cutAt=NS.st==='off'?NS.at:null;let deadFrom=cutAt?G.findIndex(g=>g.B===cutAt):-1;if(cutAt&&deadFrom<0)deadFrom=0;
+ const BW=190,CW=210,H=170,Y=92,off0=G[0]&&G[0].cab?150:0,x0=i=>12+off0+i*(BW+CW),W=x0(G.length-1)+BW+16;
+ let sv='',lk='',lx='',ik='';
+ const line=(a,b,hex,dead,thick,inn)=>{const d=`M${a.x} ${a.y} L${b.x} ${b.y}`,o=`<path d="${d}" class="dlo" ${thick?'style="stroke-width:9"':''}/><path d="${d}" stroke="${hex}" class="dl" ${thick?'style="stroke-width:5"':''}/>`;if(inn)ik+=o;else lk+=o;(inn?(v=>ik+=v):(v=>lx+=v))(dead?`<path d="${d}" class="dcut"/>`:`<path d="${d}" class="dlux${thick?' big':''}"/>`)};
+ G.forEach((g,i)=>{const x=x0(i),B=g.B,me=B===it,dead=deadFrom>=0&&i>=deadFrom,n=B&&!g.pop?netSt(B):null;
+  /* cabo que chega */
+  if(g.cab){const c=g.cab.c,px=i?x0(i-1)+BW:4,ff=c&&c.type==='cabo'?fib(g.cab.f,c):{hex:'#16a34a',txt:''};const dd=deadFrom>=0&&i-1>=deadFrom||(deadFrom>=0&&i>deadFrom);
+   line({x:px,y:Y},{x,y:Y},c&&c.type==='drop'?'#16a34a':ff.hex,dd,1);
+   lk+=`<text x="${(px+x)/2}" y="${Y-12}" class="dt" text-anchor="middle" style="font-weight:700">${c?(c.type==='drop'?'drop ':'')+esc(c.name)+(c.type==='cabo'?' F'+g.cab.f:''):'?'}</text><text x="${(px+x)/2}" y="${Y+22}" class="dm" text-anchor="middle">${c&&c.type==='cabo'?esc(ff.txt.split(' · ').pop())+' · ':''}${fmtM(g.cab.len)}</text>`}
+  const col=B?(g.pop?'#0f172a':T[B.type].c):'#64748b';
+  sv+=`<g ${me||!B||g.pop?'':`data-dg="${esc(B.id)}" style="cursor:pointer"`}><rect x="${x}" y="22" width="${BW}" height="${H-34}" rx="8" class="dc" ${me?'style="stroke:#0b4fa8;stroke-width:2.5"':n&&n.st==='off'?'style="stroke:#dc2626;stroke-width:2"':''}/><rect x="${x}" y="22" width="${BW}" height="26" rx="8" fill="${col}"/><rect x="${x}" y="40" width="${BW}" height="8" fill="${col}"/>
+   <text x="${x+10}" y="40" class="dh">${esc(B?B.name:'?')}${n&&n.st==='off'?' ✕':''}</text>`;
+  if(g.pop){sv+=`<text x="${x+10}" y="${Y-8}" class="dt">OLT ${esc(g.port||'')}</text><text x="${x+10}" y="${Y+12}" class="dm">sai com ${dbm(g.out)}</text><circle cx="${x+BW}" cy="${Y}" r="7" fill="#16a34a" class="df"/>`}
+  else{sv+=`<circle cx="${x}" cy="${Y}" r="7" fill="${g.cab&&g.cab.c&&g.cab.c.type==='cabo'?fib(g.cab.f,g.cab.c).hex:'#16a34a'}" class="df"/><text x="${x+12}" y="${H-28}" class="dm">chega ${dbm(g.inP)}</text>`;
+   const exitHex=(()=>{const nx=G[i+1];return nx&&nx.cab&&nx.cab.c&&nx.cab.c.type==='cabo'?fib(nx.cab.f,nx.cab.c).hex:'#16a34a'})();
+   if(g.spl.length){const sw=g.spl.length>1?38:50,gap=10,tot=g.spl.length*sw+(g.spl.length-1)*gap,sx=x+BW/2-tot/2;let px=x+7;
+    g.spl.forEach((q,k)=>{const xx=sx+k*(sw+gap),sp=B&&(B.props.splitters||[])[q.k];line({x:px,y:Y},{x:xx,y:Y},'#64748b',dead,0,1);
+     sv+=`<path d="M${xx} ${Y-22} L${xx+sw} ${Y-16} L${xx+sw} ${Y+16} L${xx} ${Y+22} Z" class="ds"/><text x="${xx+sw/2}" y="${Y+4}" class="dm" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${esc(q.ratio||'')}</text><text x="${xx+sw/2}" y="${Y+36}" class="dm" text-anchor="middle">${q.k>=0?'S'+(q.k+1):'splitter'}${sp?(isDist(sp,B)?' distrib.':' atend.'):''}</text>`;px=xx+sw});
+    if(!me){line({x:px,y:Y},{x:x+BW,y:Y},exitHex,dead,0,1);if(g.leg)sv+=`<text x="${px+4}" y="${Y-6}" class="dm" style="font-weight:700">perna ${g.leg}</text>`}}
+   else if(!me){line({x:x+7,y:Y},{x:x+BW,y:Y},exitHex,dead,0,1);sv+=`<text x="${x+BW/2}" y="${Y-8}" class="dm" text-anchor="middle">${g.pass?'passa direto (sangria)':g.fz?'fusão → '+esc(g.fz.name):'fusão'}</text>`}
+   if(!me){sv+=`<circle cx="${x+BW}" cy="${Y}" r="7" fill="${exitHex}" class="df"/>`;if(g.outP!=null&&g.spl.length)sv+=`<text x="${x+BW-8}" y="${H-28}" class="dm" text-anchor="end">sai ${dbm(g.outP)}</text>`}
+   else sv+=`<text x="${x+BW-8}" y="${H-28}" class="dm" text-anchor="end" style="font-weight:700;fill:#0b4fa8">esta caixa ↓</text>`}
+  sv+='</g>'});
+ return `<div class="dext"><div class="mut" style="margin-bottom:4px">${toCeo?'Desenho do caminho desde a CEO do ramal até esta CTO':'Desenho do caminho desde o POP até esta caixa'}. Toque numa caixa para abrir o diagrama dela.${W>innerWidth-40?' Arraste para o lado para ver tudo.':''}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${lk}${lx}${sv}${ik}</svg></div>`}
 const lvl=v=>v>-8?['#d97706','alto demais (saturação)']:v>=-25?['#16a34a','bom']:v>=-27?['#d97706','limite']:['#dc2626','ruim'];
 const badge=v=>{const [c,t]=lvl(v);return `<span class="sig" style="--c:${c}"><b>${dbm(v)}</b> ${t}</span>`};
 function sigInfo(r){if(!r)return '';const c=get(r.c);return `Vem do ${esc(r.pop)} por ${esc(c?.name||'?')}${c&&c.type==='cabo'?` fibra ${r.f} (${fib(r.f,c).txt})`:''} · ${fmtM(r.dist)} de cabo · ${r.fus} fus${r.fus===1?'ão':'ões'} · ${r.spl} splitter${r.spl===1?'':'s'}${r.spl?` (${r.sl.toFixed(1).replace('.',',')} dB)`:''}`}
@@ -1051,7 +1075,7 @@ function network(s){
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 51 (11/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 52 (11/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
