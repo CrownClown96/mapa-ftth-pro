@@ -508,7 +508,7 @@ function renderMap(){
  for(const it of pts){
   const m=L.marker([it.lat,it.lng],{icon:iconOf(it,it.id===sel),draggable:it.id===sel&&!mode,zIndexOffset:it.type==='cliente'?0:500});
   m.on('click',e=>clickItem(it,e));
-  m.on('dragend',()=>{const p=m.getLatLng();commit();moveNode(it,p.lat,p.lng);save();renderAll()});
+  m.on('dragend',()=>{const p=m.getLatLng();commit();moveNode(it,p.lat,p.lng);takeEnds(it);save();renderAll()});
   m.bindTooltip(esc(it.name)+(it.type==='cto'&&SIG.port[it.id]?' · '+dbm(SIG.port[it.id].p):'')+(it.type==='reserva'?' · '+(+it.props.metros||0)+' m':''),{direction:'top',offset:[0,-12],className:map.getZoom()>=17&&it.type!=='cliente'?'lbl':'',permanent:map.getZoom()>=17&&it.type!=='cliente'});
   gNet.addLayer(m);lay[it.id]=m;
  }
@@ -519,7 +519,8 @@ function renderMap(){
    const isEnd=ext&&ext.id===s.id&&ext.end&&k===(ext.end==='to'?s.coords.length-1:0);
    const v=L.marker(c,{draggable:true,zIndexOffset:isEnd?900:0,icon:L.divIcon({className:'',html:`<div class="vx${isEnd?' end':''}"></div>`,iconSize:[14,14]})});
    v.on('dragend',()=>{const p=v.getLatLng();commit();s.coords[k]=[+p.lat.toFixed(7),+p.lng.toFixed(7)];save();
-    const end=k===0?'from':k===s.coords.length-1?'to':null,n=end&&joinCand(s,end,p);if(n)return askJoin(s,end,n);renderAll()});
+    const end=k===0?'from':k===s.coords.length-1?'to':null,bx=end&&dropEnd(s,end,p);if(bx){save();renderAll();return toast(`${s.name} ligado à ${bx.name}`)}
+    const n=end&&joinCand(s,end,p);if(n)return askJoin(s,end,n);renderAll()});
    if(s.coords.length>2&&!ext)v.bindPopup(`<button class="btn sm dan vdel" data-k="${k}">Remover este ponto</button>`,{offset:[0,-4]});
    gEdit.addLayer(v);
   });
@@ -581,14 +582,23 @@ $('#hint').addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.da
  if(a==='done')finishLine();
  if(a==='gps')withGps(p=>addPoint(mode,L.latLng(p[0],p[1])));
 });
-function snap(ll){const p=map.latLngToContainerPoint(ll);let best=null,bd=24;
- for(const it of db.items){if(T[it.type].g!=='pt'||it.type==='reserva')continue;const d=p.distanceTo(map.latLngToContainerPoint([it.lat,it.lng]));if(d<bd){bd=d;best=it}}return best}
+/* só liga quando cai mesmo em cima: no desenho da caixa (ON_BOX) ou na linha do cabo (ON_LINE), em pixels da tela. Poste só ajuda o traçado, não liga nada. */
+const ON_BOX=14,ON_LINE=7,ON_POLE=24;
+function snap(ll){const p=map.latLngToContainerPoint(ll);let best=null,bd=1e9;
+ for(const it of db.items){if(T[it.type].g!=='pt'||it.type==='reserva')continue;const d=p.distanceTo(map.latLngToContainerPoint([it.lat,it.lng]));if(d<(it.type==='poste'?ON_POLE:ON_BOX)&&d<bd){bd=d;best=it}}return best}
+/* ponta solta arrastada até uma caixa */
+function dropEnd(l,end,ll){if(!isCab(l.type)||l[end])return null;const n=snap(ll);if(!n||n.type==='poste'||n.id===(end==='from'?l.to:l.from))return null;
+ l[end]=n.id;l.coords[end==='from'?0:l.coords.length-1]=[n.lat,n.lng];return n}
+/* caixa colocada ou arrastada em cima de pontas soltas */
+function takeEnds(b){if(b.type==='poste'||b.type==='reserva')return;const p=map.latLngToContainerPoint([b.lat,b.lng]);
+ for(const l of db.items)if(isCab(l.type))for(const end of ['from','to']){if(l[end]||l[end==='from'?'to':'from']===b.id)continue;const k=end==='from'?0:l.coords.length-1;
+  if(p.distanceTo(map.latLngToContainerPoint(l.coords[k]))<ON_BOX){l[end]=b.id;l.coords[k]=[b.lat,b.lng]}}}
 /* ---------- interligar a ponta de um cabo em outro cabo ---------- */
 function joinCand(A,end,ll){if(!A||A.type!=='cabo'||A[end])return null;
- const n=nearCables(ll,22).find(x=>x.c.name!==A.name);if(!n)return null;const B=n.c,p=map.latLngToLayerPoint(n.ll);
- for(const e of ['from','to']){const q=B.coords[e==='from'?0:B.coords.length-1];if(map.latLngToLayerPoint(q).distanceTo(p)<30){if(B[e])return null;n.atEnd=e;n.ll=L.latLng(q[0],q[1]);break}}
+ const n=nearCables(ll,ON_LINE).find(x=>x.c.name!==A.name);if(!n)return null;const B=n.c,p=map.latLngToLayerPoint(n.ll);
+ for(const e of ['from','to']){const q=B.coords[e==='from'?0:B.coords.length-1];if(map.latLngToLayerPoint(q).distanceTo(p)<ON_BOX){if(B[e])return null;n.atEnd=e;n.ll=L.latLng(q[0],q[1]);break}}
  return n}
-function askJoin(A,end,n){const k=end==='to'?A.coords.length-1:0;A.coords[k]=[+n.ll.lat.toFixed(7),+n.ll.lng.toFixed(7)];save();
+function askJoin(A,end,n){save();
  join={a:A.id,end,b:n.c.id,i:n.i,ll:n.ll,atEnd:n.atEnd||null};sel=A.id;$('#panel').classList.add('min');renderAll();renderHint()}
 function doJoin(kind){const J=join;join=null;renderHint();const A=get(J.a),B=get(J.b);if(!A||!B)return renderAll();
  if(kind==='ext'){commit();let bc=B.coords.map(x=>x.slice());if(J.atEnd==='to')bc.reverse();const other=J.atEnd==='to'?B.from:B.to;
@@ -613,7 +623,7 @@ function startExt(s){if(s.from&&s.to)return toast('As duas pontas estão ligadas
  ext={id:s.id,end:s.from&&!s.to?'to':!s.from&&s.to?'from':null,n:0};commit();$('#panel').classList.add('min');renderAll();renderHint();
  const p=s.coords[ext.end==='from'?0:s.coords.length-1];if(ext.end)map.panTo(p)}
 function extAdd(ll,node){const s=get(ext.id);if(node&&(node.id===s.from||node.id===s.to))return;
- if(!node&&s.type==='cabo'){const n=joinCand(s,ext.end,ll);if(n){const pt=[+n.ll.lat.toFixed(7),+n.ll.lng.toFixed(7)];ext.end==='to'?s.coords.push(pt):s.coords.unshift(pt);const end=ext.end;ext=null;return askJoin(s,end,n)}}
+ if(!node&&s.type==='cabo'){const n=joinCand(s,ext.end,ll);if(n){const pt=[+ll.lat.toFixed(7),+ll.lng.toFixed(7)];ext.end==='to'?s.coords.push(pt):s.coords.unshift(pt);const end=ext.end;ext=null;return askJoin(s,end,n)}}
  const pt=node?[node.lat,node.lng]:[+ll.lat.toFixed(7),+ll.lng.toFixed(7)];ext.end==='to'?s.coords.push(pt):s.coords.unshift(pt);ext.n++;
  if(node&&node.type!=='poste'&&node.type!=='reserva'){s[ext.end]=node.id;save();toast(`${s.name} ligado à ${node.name}`);return endExt(true)}
  save();renderAll();renderHint()}
@@ -644,7 +654,7 @@ function addPoint(t,ll){if(t==='reserva'){const n=nearCable(ll);if(!n)return toa
   if(cs.length>1){pending={t,ll,cs};return renderHint()}}
  placeFree(t,ll)}
 let pending=null;
-function placeFree(t,ll){pending=null;commit();const it={id:uid(),type:t,name:nextName(t),lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7),obs:'',props:defaults(t)};db.items.push(it);save();setMode(null);select(it.id);toast(`${it.name} criado`)}
+function placeFree(t,ll){pending=null;commit();const it={id:uid(),type:t,name:nextName(t),lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7),obs:'',props:defaults(t)};db.items.push(it);takeEnds(it);save();setMode(null);select(it.id);toast(`${it.name} criado`)}
 /* cabos que passam perto do toque: um resultado por cabo, com o ponto mais próximo */
 function nearCables(ll,px=26){const p=map.latLngToLayerPoint(ll),out=[];
  for(const c of db.items.filter(i=>i.type==='cabo')){const pts=c.coords.map(x=>map.latLngToLayerPoint(x));let bd=px,best=null;
@@ -665,19 +675,23 @@ function placeOn(t,n){pending=null;const c=n.c,q=[+n.ll.lat.toFixed(7),+n.ll.lng
  const oldTo=c.to;c.coords=[...c.coords.slice(0,n.i),q];c.to=box.id;
  const tb=get(oldTo);if(tb&&tb.props.fusoes)for(const x of tb.props.fusoes)for(const e of [x.a,x.b])if(e.c===c.id)e.c=nb.id;
  for(const r of db.items.filter(r=>r.type==='reserva'&&r.props.cabo===c.id)){const pa=nearOn(c,r),pb=nearOn(nb,r);if(pb<pa)r.props.cabo=nb.id}
- db.items.push(box,nb);save();setMode(null);select(box.id);toast(`${box.name} colocada no ${base}. Continua o mesmo cabo, agora passando pela caixa${t==='cto'?` · splitter na fibra ${box.props.fibraSpl}`:''}`);return box}
+ db.items.push(box,nb);takeEnds(box);save();setMode(null);select(box.id);toast(`${box.name} colocada no ${base}. Continua o mesmo cabo, agora passando pela caixa${t==='cto'?` · splitter na fibra ${box.props.fibraSpl}`:''}`);return box}
 function nearOn(c,r){const p=map.latLngToLayerPoint([r.lat,r.lng]),pts=c.coords.map(x=>map.latLngToLayerPoint(x));let d=1e9;for(let i=1;i<pts.length;i++)d=Math.min(d,L.LineUtil.pointToSegmentDistance(p,pts[i-1],pts[i]));return d}
+/* no celular o navegador puxa o toque para a caixa ou linha mais próxima; no traçado vale o ponto em que o dedo tocou */
+let touchAt=null;
+map.getContainer().addEventListener('pointerdown',e=>{touchAt=e.pointerType==='touch'?{x:e.clientX,y:e.clientY,t:Date.now()}:null},true);
+const tapLL=e=>{const o=e.originalEvent;if(touchAt&&Date.now()-touchAt.t<1500)return map.mouseEventToLatLng({clientX:touchAt.x,clientY:touchAt.y});return o&&o.clientX!=null?map.mouseEventToLatLng(o):e.latlng};
 map.on('click',e=>{
  if(pending||join)return;
- if(ext){if(ext.end)extAdd(e.latlng,snap(e.latlng));return}
+ if(ext){const ll=tapLL(e);if(ext.end)extAdd(ll,snap(ll));return}
  if(mode&&T[mode].g==='pt')return addPoint(mode,e.latlng);
- if(draft){const n=snap(e.latlng);return addVertex(e.latlng,n)}
+ if(draft){const ll=tapLL(e);return addVertex(ll,snap(ll))}
  if(sel){sel=null;renderAll()}
 });
 function clickItem(it,e){L.DomEvent.stopPropagation(e);
  if(join)return;
- if(ext){if(ext.end&&it.id!==ext.id)T[it.type].g==='pt'?extAdd(null,it):extAdd(e.latlng,null);return}
- if(draft){if(T[it.type].g==='pt')addVertex(null,it);else addVertex(e.latlng,null);return}
+ if(ext){if(ext.end&&it.id!==ext.id){const ll=tapLL(e);extAdd(ll,snap(ll))}return}
+ if(draft){const ll=tapLL(e);return addVertex(ll,snap(ll))}
  if(pending)return;
  if(mode)return addPoint(mode,e.latlng);
  select(it.id);
@@ -1116,7 +1130,7 @@ function network(s){
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 59 (18/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 60 (29/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1644,24 +1658,24 @@ function guess(name,g){const n=(name||'').toUpperCase();if(g==='ln')return /DROP
  if(/CTO|NAP/.test(n))return'cto';if(/CEO|EMENDA|CX/.test(n))return'ceo';if(/POP|OLT/.test(n))return'pop';if(/CLI|CLIENTE/.test(n))return'cliente';return'derivacao'}
 function mk(type,name,geom,props){const it={id:uid(),type,name:name||nextName(type),obs:'',props:Object.assign(defaults(type),props||{})};
  if(geom.pt){it.lat=geom.pt[0];it.lng=geom.pt[1]}else{it.coords=geom.ln;it.from=null;it.to=null}return it}
-function linkEnds(items){const pts=db.items.filter(i=>T[i.type].g==='pt');for(const l of items){if(T[l.type].g!=='ln')continue;
- const near=c=>pts.find(p=>map.distance(c,[p.lat,p.lng])<3);const a=near(l.coords[0]),b=near(l.coords[l.coords.length-1]);if(a)l.from=a.id;if(b)l.to=b.id}}
+function linkEnds(items,tol=3){const pts=db.items.filter(i=>T[i.type].g==='pt');for(const l of items){if(T[l.type].g!=='ln')continue;
+ const near=c=>pts.find(p=>map.distance(c,[p.lat,p.lng])<tol);const a=near(l.coords[0]),b=near(l.coords[l.coords.length-1]);if(a)l.from=a.id;if(b)l.to=b.id}}
 $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const txt=await f.text();let add=[];
+ try{const txt=await f.text();let add=[],tol=3;
   if(/\.kml$/i.test(f.name)||txt.trim().startsWith('<')){const d=new DOMParser().parseFromString(txt,'text/xml');
    d.querySelectorAll('Placemark').forEach(pm=>{const name=pm.querySelector('name')?.textContent.trim();const pt=pm.querySelector('Point coordinates'),ls=pm.querySelector('LineString coordinates');
     const parse=s=>s.trim().split(/\s+/).map(c=>{const[a,b]=c.split(',').map(Number);return[b,a]}).filter(c=>!isNaN(c[0]));
     if(pt){const c=parse(pt.textContent)[0];if(c)add.push(mk(guess(name,'pt'),name,{pt:c}))}else if(ls){const c=parse(ls.textContent);if(c.length>1)add.push(mk(guess(name,'ln'),name,{ln:c}))}})}
   else{const j=JSON.parse(txt);
    if(j.fotos)for(const [k,v] of Object.entries(j.fotos)){try{await fPut(k,v)}catch(e){}}
-   if(Array.isArray(j.items)){const ids=new Set(db.items.map(i=>i.id));add=j.items.filter(i=>i&&T[i.type]&&!ids.has(i.id))}
+   if(Array.isArray(j.items)){tol=.5;const ids=new Set(db.items.map(i=>i.id));add=j.items.filter(i=>i&&T[i.type]&&!ids.has(i.id))}
    else if(j.type==='FeatureCollection'){for(const ft of j.features||[]){const g=ft.geometry,pr=ft.properties||{};if(!g)continue;
     const typ=T[pr.tipo]?pr.tipo:guess(pr.nome||pr.name,g.type==='Point'?'pt':'ln');
     if(g.type==='Point')add.push(mk(typ,pr.nome||pr.name,{pt:[g.coordinates[1],g.coordinates[0]]},pr.dados));
     else if(g.type==='LineString')add.push(mk(typ,pr.nome||pr.name,{ln:g.coordinates.map(c=>[c[1],c[0]])},pr.dados))}}
    else throw new Error('formato')}
   if(!add.length)return toast('Nenhum elemento encontrado no arquivo');
-  commit();if(db.demo){db.items=[];db.demo=false}db.items.push(...add);linkEnds(add);save();sel=null;renderAll();fit();toast(`${add.length} elementos importados de ${f.name}`)
+  commit();if(db.demo){db.items=[];db.demo=false}db.items.push(...add);linkEnds(add,tol);save();sel=null;renderAll();fit();toast(`${add.length} elementos importados de ${f.name}`)
  }catch(err){toast('Não consegui ler este arquivo. Use .json, .geojson ou .kml')}
 });
 
@@ -1680,9 +1694,10 @@ function migDist(){let ch=0;for(const B of db.items){if(!isMix(B)||!B.props.ocup
    let t=+o;if(t>n||OD[dk+':'+t]){t=0;for(let i=1;i<=n;i++)if(!OD[dk+':'+i]){t=i;break}}if(!t)continue;
    if(!Object.values(OD).includes(v))OD[dk+':'+t]=v;delete B.props.ocup[o];ch++}}
  if(ch)save();return ch}
+/* roda a cada desenho: só religa ponta que está exatamente na caixa (<0,5 m); perto não conta, para não fundir sozinho */
 function repairCabos(){let ch=0;const D=(a,b)=>L.latLng(a).distanceTo(L.latLng(b)),bx=db.items.filter(i=>['pop','ceo','cto','derivacao','cliente'].includes(i.type));
  for(const l of db.items.filter(i=>isCab(i.type))){for(const [end,k] of [['from',0],['to',l.coords.length-1]]){if(l[end]&&get(l[end]))continue;const p=l.coords[k];
-   const b=bx.find(x=>D(p,[x.lat,x.lng])<5&&x.id!==(end==='from'?l.to:l.from));if(b){l[end]=b.id;l.coords[k]=[b.lat,b.lng];ch++}}}
+   const b=bx.find(x=>D(p,[x.lat,x.lng])<.5&&x.id!==(end==='from'?l.to:l.from));if(b){l[end]=b.id;l.coords[k]=[b.lat,b.lng];ch++}}}
  for(let g=0;g<200;g++){let done=false;const cs=db.items.filter(i=>i.type==='cabo');
   for(const a of cs){for(const b of cs){if(a===b||baseName(a.name)!==baseName(b.name))continue;
     if(!a.to&&!b.from&&D(a.coords[a.coords.length-1],b.coords[0])<5){}else if(!a.to&&!b.to&&D(a.coords[a.coords.length-1],b.coords[b.coords.length-1])<5){b.coords.reverse();[b.from,b.to]=[b.to,b.from]}else continue;
