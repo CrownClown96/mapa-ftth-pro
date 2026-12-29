@@ -124,6 +124,11 @@ button.grp .ct{margin-left:auto;font-weight:400}
 .pf{border-left:4px solid var(--c);background:var(--soft);border-radius:8px;padding:8px;margin-bottom:6px}
 .pfh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;margin-bottom:6px}
 .pfd{margin-left:auto;font-size:13px}
+button.fold{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+button.fold .ar{flex:none;width:14px;color:var(--mut);transition:transform .15s}button.fold[aria-expanded=false] .ar{transform:rotate(-90deg)}
+button.fold b,button.fold .fc,button.fold .dot{flex:none}button.fold .fs{margin-left:auto;min-width:0;text-align:right;font-size:13px;overflow-wrap:anywhere}
+.pf.min{padding:0 8px;margin-bottom:4px}.pf:not(.min) .fold{margin-bottom:6px}.placa.min{padding:2px 10px;margin-bottom:6px}.placa:not(.min)>.fold{margin-bottom:8px}
+.foldbar{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 8px;font-size:13px}
 .pfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 .chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .chip.oc{background:color-mix(in srgb,#dc2626 15%,var(--bg));color:#dc2626}.chip.fr{background:color-mix(in srgb,#16a34a 15%,var(--bg));color:#16a34a}
@@ -1172,7 +1177,7 @@ function network(s){
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 61 (29/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 62 (29/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1198,6 +1203,17 @@ async function geoSearch(qs){geo={q:qs,res:null,busy:true,err:''};renderPanel();
  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=br&accept-language=pt-BR&q='+encodeURIComponent(qs));if(!r.ok)throw 0;const j=await r.json();
   geo.res=j.map(x=>{const a=x.address||{};return{city:a.city||a.town||a.village||a.municipality||x.name||qs,uf:(a['ISO3166-2-lvl4']||'').replace('BR-',''),label:x.display_name,lat:+x.lat,lng:+x.lon,bb:x.boundingbox}})}
  catch(e){geo.err='Não consegui pesquisar agora. Verifique a internet e tente de novo.'}geo.busy=false;renderPanel()}
+/* ---------- POP: placas, tubos e fibras abrem e fecham (começam minimizados) ---------- */
+/* chaves: pl|pop|slot, tb|cabo|tubo, f|cabo:fibra. Placas e tubos abertos ficam lembrados no aparelho; fibras, só enquanto o app está aberto */
+let popOpen=new Set();try{popOpen=new Set(JSON.parse(localStorage.getItem('ftth-popopen')||'[]'))}catch(e){}
+function popOpenSave(){try{localStorage.setItem('ftth-popopen',JSON.stringify([...popOpen].filter(k=>!k.startsWith('f|'))))}catch(e){}}
+const plKey=(it,b)=>`pl|${it.id}|${b.slot}`;
+function popKeys(it){if(popTab==='olt')return (it.props.placas||[]).map(b=>plKey(it,b));const c=get(popTab);if(!c)return[];
+ const n=+c.props.fibras,fpt=+c.props.fpt||12,a=[];for(let f=1;f<=n;f++){if(n>fpt&&(f-1)%fpt===0)a.push(`tb|${c.id}|${(f-1)/fpt+1}`);a.push(`f|${c.id}:${f}`)}return a}
+const foldBtn=(k,on,html)=>`<button class="fold" type="button" data-a="popTog" data-k="${esc(k)}" aria-expanded="${on}"><span class="ar">▾</span>${html}</button>`;
+function foldBar(it,txt){const ks=popKeys(it),any=ks.some(k=>popOpen.has(k)),all=ks.every(k=>popOpen.has(k));
+ return `<div class="foldbar mut"><span>${txt}</span>${any?'<button class="link" type="button" data-a="popMin">Minimizar tudo</button>':''}${all?'':'<button class="link" type="button" data-a="popMax">Abrir tudo</button>'}</div>`}
+const fibSumTxt=(v,d)=>{const w=v.dest||d;return `<b>${esc(v.tipo||'Livre')}</b>${v.pon?' '+esc(v.pon):''}${v.ramal&&!w?' · '+esc(v.ramal):''}${w?' → '+esc(w):''}`};
 /* ---------- OLT: placas e portas PON ---------- */
 function portOf(pop,k){const v=(pop.props.fib||{})[k];if(!v||v.tipo!=='PON'||!v.pon)return null;const [sl,po]=String(v.pon).split('/');const b=(pop.props.placas||[]).find(x=>String(x.slot)===sl);return b&&+po>=1&&+po<=+b.portas?{b,po:+po,lab:`placa ${sl} PON ${po}`}:null}
 function ponUse(pop){const out=[],fm=pop.props.fib||{},lim=+pop.props.limite||64;
@@ -1209,9 +1225,13 @@ function ponAlerts(){const a=[];for(const pop of pops().filter(inScope))for(cons
 function oltTab(it){const p=it.props,us=ponUse(it);let h=`<div class="sec"><div class="grid2">${fld('p.olt','OLT (modelo)',p.olt)}${fld('p.limite','Clientes por PON (limite)',p.limite||64,'',[32,64,128])}</div>
  <h3>Placas <button class="btn sm" data-a="addPlaca">+ Placa</button></h3>`;
  if(!(p.placas||[]).length)h+=`<p class="mut" style="margin:0">Nenhuma placa. Adicione as placas da OLT com o número de portas PON de cada uma.</p>`;
+ else h+=foldBar(it,'Toque na placa para abrir ou minimizar.');
  (p.placas||[]).forEach((b,k)=>{const ub=us.filter(u=>u.b===b),tot=ub.reduce((a,u)=>a+u.n,0);
-  h+=`<div class="placa"><div class="pfg" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end"><div class="f"><label>Slot</label><input class="mini" data-pl="${k}" data-plk="slot" value="${esc(b.slot)}"></div><div class="f"><label>Portas PON</label><select class="mini" data-pl="${k}" data-plk="portas">${[4,8,16].map(n=>`<option ${+b.portas===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="f"><label>GBIC (dBm)</label><input class="mini" data-pl="${k}" data-plk="gbic" value="${esc(b.gbic)}"></div><button class="x" data-a="rmPlaca" data-k="${k}" aria-label="Remover" style="margin-bottom:10px">×</button></div>
-  <p class="mut" style="margin:0 0 6px">${tot} clientes nesta placa</p><div class="ponl">${ub.map(u=>{const off=(p.ponOff||{})[u.key],c=off?'#dc2626':u.r>=1?'#dc2626':u.r>=.8?'#d97706':u.n?'#16a34a':'var(--line)';return `<div class="pon${off?' poff':''}" style="--c:${c}"><b>PON ${u.y}</b><span>${u.ks.length?u.ks.map(k=>{const [cid,f]=k.split(':');return esc(get(cid)?.name||'?')+' F'+f}).join(', '):'<span class="mut">sem fibra</span>'}</span><span class="pn">${u.n}/${u.lim}</span><button class="btn sm ${off?'':'pri'}" data-a="ponOff" data-k="${esc(u.key)}" type="button" title="Marcar esta PON como fora (sem sinal) ou online">${off?'✕ Fora':'● Online'}</button><i style="width:${Math.min(100,u.r*100)}%"></i></div>`}).join('')}</div></div>`});
+  const pk=plKey(it,b),on=popOpen.has(pk),em=ub.filter(u=>u.ks.length).length,fo=ub.filter(u=>(p.ponOff||{})[u.key]).length,ch=ub.filter(u=>u.r>=1).length;
+  h+=`<div class="placa${on?'':' min'}">${foldBtn(pk,on,`<b>Placa ${esc(b.slot)}</b><span class="fs mut">${b.portas} PON · ${em} em uso · ${tot} cliente${tot===1?'':'s'}${ch?` · <b style="color:#dc2626">${ch} lotada${ch>1?'s':''}</b>`:''}${fo?` · <b style="color:#dc2626">${fo} fora</b>`:''}</span>`)}`;
+  if(!on){h+='</div>';return}
+  h+=`<div class="pfg" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end"><div class="f"><label>Slot</label><input class="mini" data-pl="${k}" data-plk="slot" value="${esc(b.slot)}"></div><div class="f"><label>Portas PON</label><select class="mini" data-pl="${k}" data-plk="portas">${[4,8,16].map(n=>`<option ${+b.portas===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="f"><label>GBIC (dBm)</label><input class="mini" data-pl="${k}" data-plk="gbic" value="${esc(b.gbic)}"></div><button class="x" data-a="rmPlaca" data-k="${k}" aria-label="Remover" style="margin-bottom:10px">×</button></div>
+  <div class="ponl">${ub.map(u=>{const off=(p.ponOff||{})[u.key],c=off?'#dc2626':u.r>=1?'#dc2626':u.r>=.8?'#d97706':u.n?'#16a34a':'var(--line)';return `<div class="pon${off?' poff':''}" style="--c:${c}"><b>PON ${u.y}</b><span>${u.ks.length?u.ks.map(k=>{const [cid,f]=k.split(':');return esc(get(cid)?.name||'?')+' F'+f}).join(', '):'<span class="mut">sem fibra</span>'}</span><span class="pn">${u.n}/${u.lim}</span><button class="btn sm ${off?'':'pri'}" data-a="ponOff" data-k="${esc(u.key)}" type="button" title="Marcar esta PON como fora (sem sinal) ou online">${off?'✕ Fora':'● Online'}</button><i style="width:${Math.min(100,u.r*100)}%"></i></div>`}).join('')}</div></div>`});
  return h+`<p class="mut" style="margin:10px 0 0">Toque em <b>● Online</b> numa PON para marcar que ela está fora: todas as CTOs dela ficam sem sinal no mapa e no diagrama. Para ligar uma fibra a uma porta: na aba do cabo, marque a fibra como PON e escolha a placa/porta.</p></div>`}
 /* ---------- fotos (IndexedDB) e anotações ---------- */
 let idbP=null;function idb(){return idbP=idbP||new Promise((ok,ko)=>{try{const r=indexedDB.open('ftth-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}})}
@@ -1262,10 +1282,16 @@ function popFibras(it,c){const p=it.props,fm=p.fib||{},n=+c.props.fibras,fpt=+c.
  const tally={};for(let f=1;f<=n;f++){const t=(fm[c.id+':'+f]||{}).tipo||'Livre';tally[t]=(tally[t]||0)+1}
  const dest=f=>{const r=SIG.reach[c.id+':'+f];if(!r||!r.size)return '';const b=[...r].map(get).filter(Boolean),ct=b.filter(x=>x.type==='cto'),cl=b.filter(x=>x.type==='cliente');
   const l=ct.length?ct:b.filter(x=>x.type!=='cliente');return l.slice(0,3).map(x=>x.name).join(', ')+(l.length>3?` +${l.length-3}`:'')+(cl.length?` · ${cl.length} cliente${cl.length>1?'s':''}`:'')};
- let h=`<div class="sec"><h3>${esc(c.name)} · ${n} FO <span class="mut">${c.from===it.id?'sai para':'vem de'} ${esc(get(c.from===it.id?c.to:c.from)?.name||'ponta solta')}</span></h3><div class="tubes">${TIPOS.filter(t=>tally[t]).map(t=>`<span class="tube"><i class="dot" style="background:${TC[t]}"></i>${t}: ${tally[t]}</span>`).join('')}</div></div><div class="sec" style="padding-top:6px">`;
- for(let f=1;f<=n;f++){const k=c.id+':'+f,v=fm[k]||{},ff=fib(f,c),d=dest(f);
-  if((f-1)%fpt===0&&n>fpt)h+=`<div class="grp">${ff.th?`<i class="dot" style="background:${ff.th}"></i> `:''}${esc(ff.txt.split(' · ')[0])}</div>`;
-  h+=`<div class="pf" style="--c:${TC[v.tipo||'Livre']}"><div class="pfh">${dot(ff.hex)}<b>F${f}</b> <span class="mut">${esc(ff.txt)}</span><span class="pfd">${d?'→ '+esc(d):'<span class="mut">sem caminho adiante</span>'}</span></div>
+ let h=`<div class="sec"><h3>${esc(c.name)} · ${n} FO <span class="mut">${c.from===it.id?'sai para':'vem de'} ${esc(get(c.from===it.id?c.to:c.from)?.name||'ponta solta')}</span></h3><div class="tubes">${TIPOS.filter(t=>tally[t]).map(t=>`<span class="tube"><i class="dot" style="background:${TC[t]}"></i>${t}: ${tally[t]}</span>`).join('')}</div></div><div class="sec" style="padding-top:6px">${foldBar(it,`Toque ${n>fpt?'no tubo e depois na fibra':'na fibra'} para abrir ou minimizar.`)}`;
+ let tOn=true;
+ for(let f=1;f<=n;f++){const k=c.id+':'+f,v=fm[k]||{},ff=fib(f,c);
+  if((f-1)%fpt===0&&n>fpt){const tk=`tb|${c.id}|${ff.t}`,tt={};tOn=popOpen.has(tk);for(let g=f;g<f+fpt&&g<=n;g++){const x=(fm[c.id+':'+g]||{}).tipo||'Livre';tt[x]=(tt[x]||0)+1}
+   h+=`<button class="grp${tOn?'':' min'}" type="button" data-a="popTog" data-k="${esc(tk)}" aria-expanded="${tOn}"><span class="ar">▾</span>${ff.th?dot(ff.th):''}${esc(ff.txt.split(' · ')[0])}<span class="ct">${TIPOS.filter(x=>tt[x]).map(x=>tt[x]+' '+x).join(' · ')}</span></button>`}
+  if(!tOn)continue;
+  const d=dest(f),on=popOpen.has('f|'+k);
+  h+=`<div class="pf${on?'':' min'}" style="--c:${TC[v.tipo||'Livre']}">${foldBtn('f|'+k,on,`${dot(ff.hex)}<b>F${f}</b><span class="mut fc">${esc(ff.txt.split(' · ').pop())}</span><span class="fs">${fibSumTxt(v,d)}</span>`)}`;
+  if(!on){h+='</div>';continue}
+  h+=`<div class="mut" style="font-size:13px;margin-bottom:6px">${d?'Chega em '+esc(d):'Sem caminho adiante'}</div>
   <div class="pfg"><select class="mini" data-pf="${esc(k)}" data-pk="tipo">${TIPOS.map(t=>`<option ${t===(v.tipo||'Livre')?'selected':''}>${t}</option>`).join('')}</select><input class="mini" data-pf="${esc(k)}" data-pk="ramal" list="ramais" placeholder="Ramal" value="${esc(v.ramal??(v.tipo&&v.tipo!=='Livre'?c.props.ramal||'':''))}">${(p.placas||[]).length&&(v.tipo||'Livre')==='PON'?`<select class="mini" data-pf="${esc(k)}" data-pk="pon"><option value="">Porta PON…</option>${p.placas.map(b=>Array.from({length:+b.portas},(_,y)=>{const val=b.slot+'/'+(y+1);return `<option value="${val}" ${v.pon===val?'selected':''}>Placa ${esc(b.slot)} · PON ${y+1}</option>`}).join('')).join('')}</select>`:`<input class="mini" data-pf="${esc(k)}" data-pk="pon" placeholder="${v.tipo==='PON'?'Porta PON (ex.: 1/3)':'Equip./porta'}" value="${esc(v.pon||'')}">`}<input class="mini" data-pf="${esc(k)}" data-pk="dest" placeholder="Para onde vai (ex.: POP Valinhos)" value="${esc(v.dest||'')}"></div></div>`}
  return h+`<datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`}
 function detail(it){
@@ -1560,9 +1586,9 @@ pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;if(
   x.c=nc;x.f=nf}
  if(d.port){if(el.value)it.props.ocup[d.port]=el.value;else delete it.props.ocup[d.port]}
  if(d.od){const OD=it.props.ocupDist=it.props.ocupDist||{};if(el.value)OD[d.od]=el.value;else delete OD[d.od]}
- if(d.pl){const b=it.props.placas[+d.pl];b[d.plk]=d.plk==='gbic'?(parseFloat(el.value.replace(',','.'))||0):d.plk==='portas'?+el.value:el.value.trim()}
+ if(d.pl){const b=it.props.placas[+d.pl];if(d.plk==='slot'){popOpen.delete(plKey(it,b));popOpen.add(`pl|${it.id}|${el.value.trim()}`);popOpenSave()}b[d.plk]=d.plk==='gbic'?(parseFloat(el.value.replace(',','.'))||0):d.plk==='portas'?+el.value:el.value.trim()}
  if(d.pf){const fm=it.props.fib=it.props.fib||{};const v=fm[d.pf]=fm[d.pf]||{};v[d.pk]=el.value;if(d.pk==='tipo'&&!v.ramal&&el.value!=='Livre'){const c=get(d.pf.split(':')[0]);if(c&&c.props.ramal)v.ramal=c.props.ramal}}
- save();renderMap();calcSignal();if(d.pl||d.pk==='pon'||d.k==='p.limite'||d.pk==='tipo'||d.sp||d.fu||d.port||['p.ceo','p.portas','p.fibraSpl','p.fibras','p.fpt','p.tubos','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
+ save();renderMap();calcSignal();if(d.plk==='slot'||d.plk==='portas'||(d.pk==='pon'&&el.tagName==='SELECT')||d.k==='p.limite'||d.pk==='tipo'||d.sp||d.fu||d.port||['p.ceo','p.portas','p.fibraSpl','p.fibras','p.fpt','p.tubos','p.reserva','p.gbic','p.medido','p.funcao','p.metros','p.cabo'].includes(d.k))renderPanel();else{$('#gS').textContent=`${summary().c.cto||0} CTOs · ${fmtM(summary().km)} de cabo`}
 });
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
@@ -1581,7 +1607,7 @@ document.addEventListener('click',e=>{
   fotoRm(){if(armed!=='foto'+e.target.dataset.k){armed='foto'+e.target.dataset.k;e.target.textContent='?';e.target.title='Toque de novo para remover';return}commit();it.props.fotos.splice(+e.target.dataset.k,1);armed=null;save();renderPanel()},
   fotoOpen(){const f=it.props.fotos[+e.target.dataset.k];fGet(f.id).then(u=>{if(!u)return;$('#dT').textContent=it.name+' · foto';$('#dS').textContent=(f.leg||'')+' · '+fdate(f.t);$('#dBody').innerHTML=`<img src="${u}" alt="" style="display:block;max-width:100%;margin:0 auto">`;$('#diag').hidden=false})},
   notaRm(){commit();it.props.notas.splice(+e.target.dataset.k,1);save();renderPanel()},
-  addPlaca(){commit();const pl=it.props.placas=it.props.placas||[];pl.push({slot:String(pl.length?Math.max(...pl.map(b=>+b.slot||0))+1:1),portas:16,gbic:3});save();renderPanel()},
+  addPlaca(){commit();const pl=it.props.placas=it.props.placas||[];pl.push({slot:String(pl.length?Math.max(...pl.map(b=>+b.slot||0))+1:1),portas:16,gbic:3});popOpen.add(plKey(it,pl[pl.length-1]));popOpenSave();save();renderPanel()},
   rmPlaca(){commit();it.props.placas.splice(+e.target.dataset.k,1);save();renderAll()},
   cfMap(){showFib(it,+e.target.closest('[data-k]').dataset.k)},
   cfClose(){fibView=null;drawFib();renderPanel()},
@@ -1592,6 +1618,9 @@ document.addEventListener('click',e=>{
   cfTube(){const t=+e.target.closest('[data-k]').dataset.k;fibView={c:it.id,tube:t,list:[]};drawFib();renderPanel();const b=L.latLngBounds([]);tubeFibs(it,t).forEach(f=>fullFiber(it,f).segs.forEach(l=>l.coords.forEach(x=>b.extend(x))));if(b.isValid())map.fitBounds(b,{padding:[50,50],paddingBottomRight:[50,50+(window.innerWidth<=760?$('#panel').offsetHeight:0)],maxZoom:18});const el=$('#panel .fv.full');if(el)el.scrollIntoView({block:'start'})},
   odRm(){commit();delete (it.props.ocupDist||{})[e.target.closest('[data-k]').dataset.k];save();renderAll()},
  ponOff(){const k=e.target.closest('[data-k]').dataset.k;commit();const o=it.props.ponOff=it.props.ponOff||{};if(o[k])delete o[k];else o[k]=true;save();renderAll();toast(o[k]?'PON '+k+' marcada fora: as caixas dela ficam sem sinal.':'PON '+k+' online.')},
+ popTog(){const k=e.target.closest('[data-k]').dataset.k;popOpen.has(k)?popOpen.delete(k):popOpen.add(k);popOpenSave();renderPanel()},
+  popMin(){popKeys(it).forEach(k=>popOpen.delete(k));popOpenSave();renderPanel()},
+  popMax(){popKeys(it).forEach(k=>popOpen.add(k));popOpenSave();renderPanel()},
  pTab(){popTab=e.target.closest('[data-k]').dataset.k;renderPanel()},
   grpTog(){const t=e.target.closest('[data-k]').dataset.k;if(q)return;grpMin.has(t)?grpMin.delete(t):grpMin.add(t);grpSave();renderPanel()},
   grpAll(){if(ORDER.every(t=>grpMin.has(t)))grpMin.clear();else ORDER.forEach(t=>grpMin.add(t));grpSave();renderPanel()},
