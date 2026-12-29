@@ -518,9 +518,9 @@ function renderMap(){
    if((k===0&&s.from)||(k===s.coords.length-1&&s.to))return;
    const isEnd=ext&&ext.id===s.id&&ext.end&&k===(ext.end==='to'?s.coords.length-1:0);
    const v=L.marker(c,{draggable:true,zIndexOffset:isEnd?900:0,icon:L.divIcon({className:'',html:`<div class="vx${isEnd?' end':''}"></div>`,iconSize:[14,14]})});
-   v.on('dragend',()=>{const p=v.getLatLng();commit();s.coords[k]=[+p.lat.toFixed(7),+p.lng.toFixed(7)];save();
-    const end=k===0?'from':k===s.coords.length-1?'to':null,bx=end&&dropEnd(s,end,p);if(bx){save();renderAll();return toast(`${s.name} ligado à ${bx.name}`)}
-    const n=end&&joinCand(s,end,p);if(n)return askJoin(s,end,n);renderAll()});
+   v.on('dragend',()=>{const p=v.getLatLng();commit();s.coords[k]=[+p.lat.toFixed(7),+p.lng.toFixed(7)];const end=k===0?'from':k===s.coords.length-1?'to':null,inExt=end&&ext&&ext.id===s.id&&ext.end===end,sol=end&&unSolta(s,end);save();
+    const bx=end&&dropEnd(s,end,p);if(bx){const pt=relPort(s,sol);save();if(inExt){ext=null;renderHint()}renderAll();return toast(`${s.name} ligado à ${bx.name}${pt}`)}
+    const n=end&&joinCand(s,end,p);if(n){if(inExt)ext=null;return askJoin(s,end,n)}renderAll()});
    if(s.coords.length>2&&!ext)v.bindPopup(`<button class="btn sm dan vdel" data-k="${k}">Remover este ponto</button>`,{offset:[0,-4]});
    gEdit.addLayer(v);
   });
@@ -545,7 +545,7 @@ map.on('zoomend',()=>renderMap());
 $('#tools').innerHTML=ORDER.map(t=>`<button class="tool" data-t="${t}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="position:static;${t==='cliente'?'':'width:20px;height:20px'}">${t==='derivacao'?'<i>D</i>':T[t].ch}</span>`:`<svg width="22" height="14"><path d="M1 12 L9 4 L21 8" fill="none" style="stroke:${t==='cabo'?'var(--ink)':T[t].c}" stroke-width="${t==='drop'?2.5:t==='semposte'?5:4}" ${t==='drop'?'stroke-dasharray="5 4"':t==='semposte'?'stroke-dasharray="0.5 6" stroke-linecap="round"':''}/></svg>`}${T[t].l}</button>`).join('');
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('.tool');if(!b)return;const t=b.dataset.t;mode===t?setMode(null):setMode(t)});
 function setMode(t){
- mode=t;pending=null;draft=t&&T[t].g==='ln'?{type:t,coords:[],ids:[]}:null;gDraft.clearLayers();
+ mode=t;pending=null;det=null;draft=t&&T[t].g==='ln'?{type:t,coords:[],ids:[]}:null;gDraft.clearLayers();
  document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  if(t){sel=null;$('#panel').classList.add('min')}
  renderHint();renderAll();
@@ -556,9 +556,13 @@ function renderHint(){
  if(cont){const q=contPair(get(cont));if(!q)cont=null;else{h.hidden=false;h.innerHTML=`<p><b>${esc(q.out.name)}</b> começa na ${esc(q.B.name)}, onde termina o <b>${esc(q.feed.name)}</b>. É o mesmo cabo passando pela caixa (fibras sangradas)?</p><div class="btns" style="flex-basis:100%"><button class="btn pri" data-h="cYes">Sim, é o mesmo cabo</button><button class="btn" data-h="cNo">Não, é outro cabo</button></div>`;return}}
  if(join){h.hidden=false;const A=get(join.a),B=get(join.b);
   h.innerHTML=`<p>A ponta de <b>${esc(A.name)}</b> caiu em cima do <b>${esc(B.name)}</b>. Quer interligar os dois?</p><div class="btns" style="flex-basis:100%">${join.atEnd?`<button class="btn pri" data-h="jExt">Só extensão (é o mesmo cabo)</button>`:''}<button class="btn pri" data-h="jEmd">Fusão em emenda</button><button class="btn pri" data-h="jCeo">Fusão em CEO</button><button class="btn" data-h="jNo">Não interligar</button></div>`;return}
+ if(det&&!get(det.id))det=null;
+ if(det){h.hidden=false;const s=get(det.id);
+  if(!det.end){h.innerHTML=`<p>As duas pontas de <b>${esc(s.name)}</b> estão ligadas. Qual ponta você quer desvincular?</p><div class="btns" style="flex-basis:100%"><button class="btn pri" data-h="dFrom">${esc(get(s.from).name)}</button><button class="btn pri" data-h="dTo">${esc(get(s.to).name)}</button><button class="btn" data-h="dNo">Cancelar</button></div>`;return}
+  const B=get(s[det.end]);h.innerHTML=`<p>Desvincular <b>${esc(s.name)}</b> ${daCx(B).slice(0,2)} <b>${esc(B.name)}</b>? ${detLoss(s,det.end).txt} O resto do traçado fica como está.</p><div class="btns" style="flex-basis:100%"><button class="btn pri" data-h="dYes">Desvincular</button><button class="btn" data-h="dNo">Cancelar</button></div>`;return}
  if(ext){h.hidden=false;const s=get(ext.id);
   if(!ext.end){h.innerHTML=`<p>As duas pontas de ${esc(s.name)} estão soltas. Estender a partir de qual?</p><div class="btns" style="flex-basis:100%"><button class="btn pri" data-h="xFrom">Ponta inicial</button><button class="btn pri" data-h="xTo">Ponta final</button><button class="btn" data-h="xCancel">Cancelar</button></div>`;return}
-  h.innerHTML=`<p>${ext.n?`+${ext.n} ponto${ext.n>1?'s':''} · ${esc(s.name)} agora com ${fmtM(lenOf(s.coords))}. `:''}Toque no mapa para continuar o traçado a partir da ponta laranja. Se terminar numa caixa, ela fica ligada.</p>${ext.n?'<button class="btn" data-h="xBack">Desfazer ponto</button>':''}<button class="btn" data-h="xCancel">Cancelar</button><button class="btn pri" data-h="xDone">Concluir</button>`;return}
+  h.innerHTML=`<p>${ext.det&&!ext.n?`<b>${esc(s.name)}</b> solto ${esc(ext.det)}. Arraste a ponta laranja até a caixa certa, ou vá tocando no mapa para refazer o traçado.`:`${ext.n?`+${ext.n} ponto${ext.n>1?'s':''} · ${esc(s.name)} agora com ${fmtM(lenOf(s.coords))}. `:''}Toque no mapa para continuar o traçado a partir da ponta laranja. Se terminar numa caixa, ela fica ligada.`}</p>${ext.n?'<button class="btn" data-h="xBack">Desfazer ponto</button>':''}<button class="btn" data-h="xCancel">Cancelar</button><button class="btn pri" data-h="xDone">Concluir</button>`;return}
  if(!mode){h.hidden=true;return}h.hidden=false;
  if(pending){h.innerHTML=`<p>Passa mais de um cabo aqui. Vincular ${pending.t==='cto'?'a CTO':pending.t==='ceo'?'a CEO':'a derivação'} a qual?</p><div class="btns" style="flex-basis:100%">${pending.cs.map((n,i)=>`<button class="btn pri" data-h="pick" data-i="${i}"><i class="dot" style="background:${capColor(n.c.props.fibras)}"></i> ${esc(n.c.name)} · ${n.c.props.fibras} FO</button>`).join('')}<button class="btn" data-h="free">Não vincular</button><button class="btn" data-h="cancel">Cancelar</button></div>`;return}
  if(T[mode].g==='pt'){
@@ -572,8 +576,12 @@ $('#hint').addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.da
  if(a==='cancel'){pending=null;setMode(null)}
  if(a==='cYes'||a==='cNo'){const B=get(cont);cont=null;renderHint();if(B){if(a==='cYes')contJoin(B);else{B.props.naoUnir=true;save();renderAll()}}return}
  if(a==='jExt')doJoin('ext');if(a==='jEmd')doJoin('emd');if(a==='jCeo')doJoin('ceo');if(a==='jNo'){join=null;renderHint();renderAll()}
+ if(a==='dNo'){det=null;renderHint();renderAll();return}
+ if(a==='dYes')return detach(get(det.id),det.end);
+ if(a==='dFrom'||a==='dTo')return askDet(get(det.id),a==='dTo'?'to':'from');
  if(a==='xFrom'||a==='xTo'){ext.end=a==='xTo'?'to':'from';renderAll();renderHint()}
  if(a==='xBack'&&ext.n){const s=get(ext.id);ext.end==='to'?s.coords.pop():s.coords.shift();ext.n--;save();renderAll();renderHint()}
+ if(a==='xCancel'&&ext.snap){const id=ext.id,sn=ext.snap;ext=null;commit();db=JSON.parse(sn);save();renderHint();select(id);return toast('Cancelado: ficou como estava antes')}
  if(a==='xCancel'){const s=get(ext.id);while(ext.n){ext.end==='to'?s.coords.pop():s.coords.shift();ext.n--}save();endExt()}
  if(a==='xDone')endExt(true);
  if(a==='pick')placeOn(pending.t,pending.cs[+e.target.closest('[data-i]').dataset.i]);
@@ -619,13 +627,47 @@ function doJoin(kind){const J=join;join=null;renderHint();const A=get(J.a),B=get
  save();select(box.id);
  setTimeout(()=>{const b=document.querySelector('[data-a="addFus"]');if(b)b.closest('.sec').scrollIntoView({block:'start'})},60);
  toast(`${box.name} criada ligando ${A.name} e ${B.name}. Indique quais fibras são fusionadas (F1 → F1 já sugerida).`)}
-function startExt(s){if(s.from&&s.to)return toast('As duas pontas estão ligadas a caixas. Para mudar o fim, arraste a caixa para o lugar certo.');
+/* ---------- desvincular a ponta de um cabo/drop de uma caixa ---------- */
+let det=null;
+const daCx=B=>(['pop','cliente'].includes(B.type)?'do ':'da ')+B.name;
+/* o que deixa de valer na caixa quando a ponta sai dela: fusões deste cabo e portas usadas pelo drop */
+function detLoss(l,end){const o=end==='from'?'to':'from',B=get(l[end]),O=get(l[o]);if(!B||l[o]===l[end])return {fus:[],ports:[],txt:''};
+ const fus=(B.props.fusoes||[]).filter(x=>x.a.c===l.id||x.b.c===l.id),ports=[];
+ if(l.type==='drop'&&O&&!db.items.some(i=>i!==l&&i.type==='drop'&&(i.from===B.id&&i.to===O.id||i.from===O.id&&i.to===B.id)))
+  for(const [a,b] of [[B,O],[O,B]])for(const m of ['ocup','ocupDist'])for(const k in a.props[m]||{})if(a.props[m][k]===b.id)ports.push({b:a,m,k});
+ const t=[];if(fus.length)t.push(fus.length>1?`${fus.length} fusões deste ${l.type} na ${B.name} serão apagadas`:`1 fusão deste ${l.type} na ${B.name} será apagada`);
+ for(const q of ports)t.push(q.m==='ocup'?`a porta ${q.k} da ${q.b.name} fica livre`:`a saída ${q.k.split(':')[1]} do S${+q.k.split(':')[0]+1} da ${q.b.name} fica livre`);
+ const x=t.join(' e ');return {fus,ports,txt:x?esc(x[0].toUpperCase()+x.slice(1))+'.':''}}
+/* só pergunta se for perder algo (fusão ou porta) */
+function askDet(l,end){if(!l)return;if(end&&!get(l[end]))return;if(end&&!detLoss(l,end).txt)return detach(l,end);
+ if(ext)ext=null;det={id:l.id,end};$('#panel').classList.add('min');renderAll();renderHint()}
+function detach(l,end){det=null;const B=get(l[end]);if(!B)return renderHint();const L0=detLoss(l,end),snap=JSON.stringify(db);commit();
+ if(L0.fus.length)B.props.fusoes=B.props.fusoes.filter(x=>!L0.fus.includes(x));
+ for(const q of L0.ports)delete q.b.props[q.m][q.k];
+ l[end]=null;l.solta=Object.assign({},l.solta,{[end]:{porta:L0.ports.some(q=>q.m==='ocup')}});pullEnd(l,end);save();
+ sel=l.id;armed=null;ext={id:l.id,end,n:0,det:daCx(B),snap};$('#panel').classList.add('min');renderAll();renderHint();
+ const p=l.coords[end==='from'?0:l.coords.length-1];map.setView(p,Math.max(map.getZoom(),Math.min(19,map.getMaxZoom()||19)))}
+/* recua a ponta solta uns 12 m pelo próprio traçado, para sair de cima da caixa e dar para pegar */
+function pullEnd(l,end){const c=end==='to'?l.coords.slice().reverse():l.coords.slice(),q=c[0],len=lenOf(c);
+ if(len<12){const u=c[c.length-1],k=Math.cos(q[0]*Math.PI/180),dy=q[0]-u[0],dx=(q[1]-u[1])*k,h=Math.hypot(dx,dy),m=12/111320;
+  c[0]=[+(q[0]+(h?dy/h:0)*m).toFixed(7),+(q[1]+(h?dx/h:1)*m/k).toFixed(7)]}
+ else{let d=Math.min(12,len*.45);while(c.length>2&&map.distance(c[0],c[1])<=d){d-=map.distance(c[0],c[1]);c.shift()}
+  const t=d/map.distance(c[0],c[1]);c[0]=[+(c[0][0]+(c[1][0]-c[0][0])*t).toFixed(7),+(c[0][1]+(c[1][1]-c[0][1])*t).toFixed(7)]}
+ l.coords=end==='to'?c.reverse():c}
+/* a pessoa mexeu na ponta: deixa de valer a marca de "solta de propósito" */
+function unSolta(l,end){const m=l.solta&&l.solta[end];if(m){delete l.solta[end];if(!Object.keys(l.solta).length)delete l.solta}return m||null}
+/* drop que perdeu a porta ao ser desvinculado ganha a primeira porta livre da CTO nova */
+function relPort(l,sol){if(!sol||!sol.porta||l.type!=='drop')return '';const a=get(l.from),b=get(l.to);if(!a||!b)return '';
+ const cto=a.type==='cto'?a:b.type==='cto'?b:null,o=cto===a?b:a;if(!cto||!['cliente','cto'].includes(o.type)||Object.values(cto.props.ocup).includes(o.id))return '';
+ const pf=portFused(cto);for(let p=1;p<=cto.props.portas;p++)if(!cto.props.ocup[p]&&!pf[p]){cto.props.ocup[p]=o.id;return ` · porta ${p} da ${cto.name}`}
+ return ` · ${cto.name} sem porta livre`}
+function startExt(s){if(s.from&&s.to&&get(s.from)&&get(s.to))return askDet(s,null);
  ext={id:s.id,end:s.from&&!s.to?'to':!s.from&&s.to?'from':null,n:0};commit();$('#panel').classList.add('min');renderAll();renderHint();
  const p=s.coords[ext.end==='from'?0:s.coords.length-1];if(ext.end)map.panTo(p)}
-function extAdd(ll,node){const s=get(ext.id);if(node&&(node.id===s.from||node.id===s.to))return;
+function extAdd(ll,node){const s=get(ext.id);if(node&&(node.id===s.from||node.id===s.to))return;const sol=unSolta(s,ext.end);
  if(!node&&s.type==='cabo'){const n=joinCand(s,ext.end,ll);if(n){const pt=[+ll.lat.toFixed(7),+ll.lng.toFixed(7)];ext.end==='to'?s.coords.push(pt):s.coords.unshift(pt);const end=ext.end;ext=null;return askJoin(s,end,n)}}
  const pt=node?[node.lat,node.lng]:[+ll.lat.toFixed(7),+ll.lng.toFixed(7)];ext.end==='to'?s.coords.push(pt):s.coords.unshift(pt);ext.n++;
- if(node&&node.type!=='poste'&&node.type!=='reserva'){s[ext.end]=node.id;save();toast(`${s.name} ligado à ${node.name}`);return endExt(true)}
+ if(node&&node.type!=='poste'&&node.type!=='reserva'){s[ext.end]=node.id;const pt=relPort(s,sol);save();endExt(!pt);if(pt)toast(`${s.name} ligado à ${node.name}${pt}`);return}
  save();renderAll();renderHint()}
 function endExt(ok){const s=get(ext.id),n=ext.n;ext=null;renderHint();select(s.id);if(ok&&n)toast(`${s.name}: +${n} ponto${n>1?'s':''}, agora com ${fmtM(lenOf(s.coords))}`)}
 function addVertex(ll,node){draft.coords.push(node?[node.lat,node.lng]:[+ll.lat.toFixed(7),+ll.lng.toFixed(7)]);draft.ids.push(node&&node.type!=='poste'?node.id:null);drawDraft();renderHint()}
@@ -672,7 +714,7 @@ function placeOn(t,n){pending=null;const c=n.c,q=[+n.ll.lat.toFixed(7),+n.ll.lng
  const base=c.name;
  const nb={id:uid(),type:'cabo',name:c.name,from:box.id,to:c.to,obs:c.obs,coords:[q,...c.coords.slice(n.i)],props:JSON.parse(JSON.stringify(c.props))};
  nb.props.reserva=0;
- const oldTo=c.to;c.coords=[...c.coords.slice(0,n.i),q];c.to=box.id;
+ const oldTo=c.to,so=unSolta(c,'to');if(so)nb.solta={to:so};c.coords=[...c.coords.slice(0,n.i),q];c.to=box.id;
  const tb=get(oldTo);if(tb&&tb.props.fusoes)for(const x of tb.props.fusoes)for(const e of [x.a,x.b])if(e.c===c.id)e.c=nb.id;
  for(const r of db.items.filter(r=>r.type==='reserva'&&r.props.cabo===c.id)){const pa=nearOn(c,r),pb=nearOn(nb,r);if(pb<pa)r.props.cabo=nb.id}
  db.items.push(box,nb);takeEnds(box);save();setMode(null);select(box.id);toast(`${box.name} colocada no ${base}. Continua o mesmo cabo, agora passando pela caixa${t==='cto'?` · splitter na fibra ${box.props.fibraSpl}`:''}`);return box}
@@ -682,14 +724,14 @@ let touchAt=null;
 map.getContainer().addEventListener('pointerdown',e=>{touchAt=e.pointerType==='touch'?{x:e.clientX,y:e.clientY,t:Date.now()}:null},true);
 const tapLL=e=>{const o=e.originalEvent;if(touchAt&&Date.now()-touchAt.t<1500)return map.mouseEventToLatLng({clientX:touchAt.x,clientY:touchAt.y});return o&&o.clientX!=null?map.mouseEventToLatLng(o):e.latlng};
 map.on('click',e=>{
- if(pending||join)return;
+ if(pending||join||det)return;
  if(ext){const ll=tapLL(e);if(ext.end)extAdd(ll,snap(ll));return}
  if(mode&&T[mode].g==='pt')return addPoint(mode,e.latlng);
  if(draft){const ll=tapLL(e);return addVertex(ll,snap(ll))}
  if(sel){sel=null;renderAll()}
 });
 function clickItem(it,e){L.DomEvent.stopPropagation(e);
- if(join)return;
+ if(join||det)return;
  if(ext){if(ext.end&&it.id!==ext.id){const ll=tapLL(e);extAdd(ll,snap(ll))}return}
  if(draft){const ll=tapLL(e);return addVertex(ll,snap(ll))}
  if(pending)return;
@@ -1130,7 +1172,7 @@ function network(s){
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
  <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 60 (29/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <p class="mut" style="margin:0 0 6px">Versão do app: 61 (29/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1244,6 +1286,7 @@ function detail(it){
  if(t==='cliente')h+=`<div class="grid2">${fld('p.codigo','Código / contrato',p.codigo)}${fld('p.status','Situação',p.status,'',['Ativo','Suspenso','Cancelado','Instalação'])}</div>${fld('p.endereco','Endereço',p.endereco)}<div class="grid2">${fld('p.plano','Plano',p.plano)}${fld('p.onu','ONU (serial)',p.onu)}</div>`;
  if(isCab(t)){const len=lenOf(it.coords);
   h+=`<dl class="kv"><dt>De</dt><dd>${nm(it.from)}</dd><dt>Para</dt><dd>${nm(it.to)}</dd><dt>Traçado</dt><dd>${fmtM(len)}</dd><dt>Reservas</dt><dd>${fmtM(resM(it))}${resOf(it).length?' ('+resOf(it).map(r=>nm(r.id)+' '+(+r.props.metros||0)+' m').join(', ')+')':''}</dd><dt>Total c/ reserva</dt><dd><b>${fmtM(len+resM(it))}</b></dd>${SHARED.by[it.id]?`<dt>Divide a rua com</dt><dd>${[...SHARED.by[it.id]].map(id=>nm(id)+' ('+get(id).props.fibras+' FO)').join(', ')}</dd>`:''}</dl>`;
+  if(get(it.from)||get(it.to))h+=`<div class="f"><label>Ligou na caixa errada?</label><div class="btns">${['from','to'].filter(e=>get(it[e])).map(e=>`<button class="btn sm" data-a="det" data-end="${e}">Desvincular ${esc(daCx(get(it[e])))}</button>`).join('')}</div></div>`;
   h+=t==='cabo'?`<div class="grid2">${fld('p.fibras','Fibras (FO)',p.fibras,'',[2,4,6,12,24,36,48,72,96,144])}${fld('p.modelo','Cabo (vão)',p.modelo,'',['ASU 80','ASU 120','AS 200','Drop / outro'])}${fld('p.fpt','Fibras por tubo',p.fpt,'',[12,6])}${fld('p.tubos','Cor dos tubos',p.tubos,'',['Coloridos','Sem cor'])}${fld('p.tipo','Uso',p.tipo,'',['Tronco','Distribuição','Atendimento'])}${ram()}${fld('p.lancamento','Lançamento',p.lancamento,'',['Aéreo','Subterrâneo','Espinado'])}${fld('p.reserva','Reserva sem ponto no mapa (m)',p.reserva,'number')}</div>`
    :`<div class="grid2">${fld('p.tipo','Tipo',p.tipo,'',['Drop flat','Drop circular','Drop compacto'])}${fld('p.reserva','Reserva (m)',p.reserva,'number')}</div>`;
   if(t==='cabo'){const fpt=+p.fpt||12,tn=Math.ceil(+p.fibras/fpt);h+=`<div class="f"><label>Tubos (${tn} × ${fpt} fibras)</label><div class="tubes">${Array.from({length:tn},(_,k)=>{const a=k*fpt+1,b=Math.min(+p.fibras,(k+1)*fpt);return `<span class="tube"><i class="dot" style="background:${p.tubos==='Sem cor'?'transparent':ABNT_HEX[k%12]}"></i>${p.tubos==='Sem cor'?'Tubo '+(k+1):'T'+(k+1)+' '+ABNT[k%12]+(k>=12?' listrado':'')} <span class="mut">F${a}–${b}</span></span>`}).join('')}</div><label style="margin-top:6px">Fibras dentro de cada tubo</label><div class="tubes">${Array.from({length:Math.min(fpt,+p.fibras)},(_,i)=>`<span class="tube">${dot(ABNT_HEX[i])}${i+1} ${ABNT[i]}</span>`).join('')}</div></div>`}
@@ -1558,6 +1601,7 @@ document.addEventListener('click',e=>{
    save();renderAll();toast(`${it.name} agora é só CEO · fusões, splitters e fotos mantidos · use Desfazer se foi sem querer`)},
   zoom(){select(sel,true)},
   ext(){startExt(it)},
+  det(){askDet(it,e.target.closest('[data-end]').dataset.end)},
   diag(){openDiag(it)},
   fdiag(){openFibDiag(it)},
   trace(){startTrace(it);drawLegs()},
@@ -1627,7 +1671,7 @@ $('#bGps').addEventListener('click',()=>{
   ()=>{toast('Não foi possível obter o GPS. Verifique a permissão de localização.');$('#bGps').classList.remove('on');gpsWatch=null},{enableHighAccuracy:true});
 });
 $('#bUndo').addEventListener('click',()=>{if(draft&&draft.coords.length){draft.coords.pop();draft.ids.pop();drawDraft();renderHint();return}
- if(!hist.length)return toast('Nada para desfazer');db=JSON.parse(hist.pop());if(sel&&!get(sel))sel=null;save();renderAll();toast('Desfeito')});
+ if(!hist.length)return toast('Nada para desfazer');db=JSON.parse(hist.pop());det=null;if(ext){ext=null}renderHint();if(sel&&!get(sel))sel=null;save();renderAll();toast('Desfeito')});
 $('#bFit').addEventListener('click',fit);
 $('#dClose').addEventListener('click',()=>{$('#diag').hidden=true});
 $('#dBody').addEventListener('click',e=>{const xb=e.target.closest('[data-ext]');if(xb){const B=get(sel);if(!B)return;dExt=dExt===B.id?null:B.id;drawDiag(B);return}const dg=e.target.closest('[data-dg]');if(dg){const B=get(dg.dataset.dg);if(!B)return;if(B.type==='pop'){toast('O POP não tem diagrama de fusão.');return}select(B.id);openDiag(B);$('#dBody').scrollTop=0;return}const np=e.target.closest('[data-np]');if(np){const B=get(sel);if(!B)return;commit();B.props.portas=+np.dataset.np;save();renderAll();drawDiag(B);toast('CTO com '+B.props.portas+' portas.');return}const b=e.target.closest('[data-dl]');if(!b)return;const l=get(b.dataset.dl),B=get(sel);if(!l)return;commit();db.items=db.items.filter(i=>i!==l);save();renderAll();if(B)drawDiag(B);toast('Trecho apagado. Use Desfazer se precisar.')});
@@ -1696,10 +1740,12 @@ function migDist(){let ch=0;for(const B of db.items){if(!isMix(B)||!B.props.ocup
  if(ch)save();return ch}
 /* roda a cada desenho: só religa ponta que está exatamente na caixa (<0,5 m); perto não conta, para não fundir sozinho */
 function repairCabos(){let ch=0;const D=(a,b)=>L.latLng(a).distanceTo(L.latLng(b)),bx=db.items.filter(i=>['pop','ceo','cto','derivacao','cliente'].includes(i.type));
- for(const l of db.items.filter(i=>isCab(i.type))){for(const [end,k] of [['from',0],['to',l.coords.length-1]]){if(l[end]&&get(l[end]))continue;const p=l.coords[k];
+ for(const l of db.items)if(l.solta)for(const e of ['from','to'])if(l[e]&&get(l[e]))unSolta(l,e);
+ for(const l of db.items.filter(i=>isCab(i.type))){for(const [end,k] of [['from',0],['to',l.coords.length-1]]){if(l[end]&&get(l[end])||l.solta&&l.solta[end])continue;const p=l.coords[k];
    const b=bx.find(x=>D(p,[x.lat,x.lng])<.5&&x.id!==(end==='from'?l.to:l.from));if(b){l[end]=b.id;l.coords[k]=[b.lat,b.lng];ch++}}}
  for(let g=0;g<200;g++){let done=false;const cs=db.items.filter(i=>i.type==='cabo');
   for(const a of cs){for(const b of cs){if(a===b||baseName(a.name)!==baseName(b.name))continue;
+    const so=(l,e)=>!l[e]&&l.solta&&l.solta[e];if(so(a,'to')||so(b,'from')&&!a.to||so(b,'to')&&b.from)continue;
     if(!a.to&&!b.from&&D(a.coords[a.coords.length-1],b.coords[0])<5){}else if(!a.to&&!b.to&&D(a.coords[a.coords.length-1],b.coords[b.coords.length-1])<5){b.coords.reverse();[b.from,b.to]=[b.to,b.from]}else continue;
     a.coords=[...a.coords,...b.coords.slice(1)];a.to=b.to;a.props.reserva=(+a.props.reserva||0)+(+b.props.reserva||0);
     for(const x of db.items){for(const f of (x.props&&x.props.fusoes)||[])for(const e of [f.a,f.b])if(e.c===b.id)e.c=a.id;if(x.type==='reserva'&&x.props.cabo===b.id)x.props.cabo=a.id}
