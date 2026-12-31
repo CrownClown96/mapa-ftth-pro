@@ -41,10 +41,9 @@ Toque no botão da pessoa, no alto à direita → **Usuários**.
 
 | Perfil | Pode |
 |---|---|
-| Administrador | tudo, e cuida dos usuários |
-| Interno | editar tudo no mapa e importar arquivos |
-| Técnico de campo | editar o mapa, menos o POP/OLT |
-| Consulta | só ver |
+| Administrador | tudo no mapa, e cuida dos usuários |
+| Projetista | editar todo o mapa e importar arquivos |
+| Técnico de campo | só visualizar, e baixar o PDF do diagrama de fusão |
 
 A bolinha ao lado da pessoa mostra a situação: verde, tudo enviado; amarela, enviando ou esperando você terminar uma edição; laranja, sem conexão (o que mudar fica guardado e vai depois); vermelha, precisa de atenção.
 

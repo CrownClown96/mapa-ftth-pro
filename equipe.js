@@ -6,11 +6,11 @@
    alteração a enviar. Sem internet fica tudo guardado; na volta, baixa o que os outros fizeram, junta e envia. */
 window.EQUIPE = !document.documentElement.dataset.servidor ? null : (() => {
   'use strict';
-  const PERFIL = {admin: 'Administrador', interno: 'Interno', tecnico: 'Técnico de campo', consulta: 'Consulta'};
-  const PERFIL_D = {admin: 'edita tudo e cuida dos usuários', interno: 'edita tudo no mapa', tecnico: 'edita o mapa, menos o POP/OLT', consulta: 'só vê'};
+  const PERFIL = {admin: 'Administrador', projetista: 'Projetista', tecnico: 'Técnico de campo'};
+  const PERFIL_D = {admin: 'edita o mapa e cuida dos usuários', projetista: 'edita todo o mapa', tecnico: 'só visualiza e baixa o PDF do diagrama de fusão'};
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   let X, eu = null, base = new Map(), desde = 0, epoca = '', pronto = false, parado = false;
-  let rodando = null, denovo = false, estado = 'ok', ruins = new Map(), relogio = null, ultimaEdicao = 0, segurando = false, passoAntes = false;
+  let rodando = null, denovo = false, estado = 'ok', ruins = new Map(), relogio = null, ultimaEdicao = 0, segurando = false;
 
   /* ---------- comparar e juntar ---------- */
   const limpa = v => typeof v === 'string' ? (v = v.replaceAll('\0', ''), v.toWellFormed ? v.toWellFormed() : v)
@@ -118,7 +118,7 @@ window.EQUIPE = !document.documentElement.dataset.servidor ? null : (() => {
   }
   function setEu(u) {
     const mudou = !eu || eu.perfil !== u.perfil; eu = u; document.documentElement.dataset.perfil = u.perfil;
-    if (mudou && pronto) { if (u.perfil === 'consulta') voltarBase(); gravar(true); X.render(); }
+    if (mudou && pronto) { if (u.perfil === 'tecnico') voltarBase(); gravar(true); X.render(); }
   }
   async function ciclo() {
     for (let n = 0; n < 6; n++) {
@@ -129,7 +129,7 @@ window.EQUIPE = !document.documentElement.dataset.servidor ? null : (() => {
         const a = document.activeElement; if (a && a.closest('#panel')) a.blur(); // confirma o que foi digitado antes de redesenhar
         aplicar(r);
       }
-      if (eu.perfil === 'consulta') return 'ok';
+      if (eu.perfil === 'tecnico') return 'ok';
       const d = diferencas();
       if (!d.itens.length && !d.apagar.length) { await enviarFotos(); return ruins.size ? 'ruim' : 'ok'; }
       pinta('enviando');
@@ -182,17 +182,9 @@ window.EQUIPE = !document.documentElement.dataset.servidor ? null : (() => {
 
   /* ---------- perfis ---------- */
   function voltarBase() { X.db.items = [...base.values()].map(c => JSON.parse(c)); X.soltarEdicao(); }
-  const popsMudaram = () => { const v = new Set(); for (const i of X.db.items) if (i.type === 'pop') { v.add(i.id); if (canon(i) !== base.get(i.id)) return true; } for (const [id, c] of base) if (!v.has(id) && c.includes('"type":"pop"') && JSON.parse(c).type === 'pop') return true; return false; };
   function salvar() {
     if (!pronto || parado) return;
-    const passo = passoAntes; passoAntes = false;
-    if (eu.perfil === 'consulta') { if (pendentes()) { voltarBase(); setTimeout(X.render); X.toast('Seu perfil é só de consulta: nada foi alterado'); } return gravar(); }
-    if (eu.perfil === 'tecnico' && popsMudaram()) {
-      if (!(passo && X.voltarPasso()) || popsMudaram()) { // desfaz a ação inteira; se não der, só o POP
-        const pops = [...base.values()].map(c => JSON.parse(c)).filter(i => i.type === 'pop'); X.db.items = [...pops, ...X.db.items.filter(i => i.type !== 'pop')];
-      }
-      X.soltarEdicao(); setTimeout(X.render); X.toast('Só administrador ou interno pode mexer no POP/OLT');
-    }
+    if (eu.perfil === 'tecnico') { if (pendentes()) { voltarBase(); setTimeout(X.render); X.toast('Seu perfil só visualiza o mapa: nada foi alterado'); } return gravar(); }
     gravar(); pinta('enviando'); logo();
   }
 
@@ -207,7 +199,8 @@ window.EQUIPE = !document.documentElement.dataset.servidor ? null : (() => {
 .eqs{padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--sel) 18%,var(--bg));margin:0 0 12px}.eqs code{font-size:18px;font-weight:700;user-select:all}
 #bEq i{width:10px;height:10px;border-radius:50%;background:#94a3b8;flex:none}#bEq[data-e=ok] i{background:#22c55e}#bEq[data-e=enviando] i,#bEq[data-e=espera] i{background:#facc15}#bEq[data-e=fora] i{background:#fb923c}#bEq[data-e=erro] i,#bEq[data-e=ruim] i,#bEq[data-e=login] i{background:#ef4444}
 @media(max-width:760px){header{gap:6px}header h1{font-size:16px;overflow:hidden;text-overflow:ellipsis}.hb{padding:0 8px}}
-[data-perfil=consulta] #tools,[data-perfil=consulta] [data-a=del],[data-perfil=consulta] #panel label:has([data-foto-add]),[data-perfil=consulta] [data-nota],[data-perfil=tecnico] .tool[data-t=pop],[data-perfil=tecnico] [data-a=geoSave],[data-perfil=consulta] [data-a=geoSave]{display:none!important}
+[data-perfil=tecnico] :is(#tools,#bUndo,.contb,.tip,.grip,[data-nota],[data-np],[data-dl],[data-a=addFus],[data-a=addPlaca],[data-a=addSpl],[data-a=cabEmd],[data-a=cabSang],[data-a=clearDemo],[data-a=del],[data-a=det],[data-a=ext],[data-a=fotoRm],[data-a=geoSave],[data-a=here],[data-a=notaRm],[data-a=odRm],[data-a=relPdf],[data-a=relXls],[data-a=rmFus],[data-a=rmPlaca],[data-a=rmSpl],[data-a=toCeo],[data-a=useSplF]),[data-perfil=tecnico] #panel label:has([data-foto-add]),[data-perfil=tecnico] .sec:has(#geoF){display:none!important}
+[data-perfil=tecnico] :is([data-a=ponOff],[data-a=legAdd]){pointer-events:none}[data-perfil=tecnico] #panel :disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background:var(--soft)}
 </style>`);
   const tela = document.createElement('div'); tela.id = 'eqTela';
   const abre = (h, caixa) => { tela.className = caixa ? 'cx' : ''; tela.innerHTML = `<div class="eqc" role="dialog" aria-modal="true">${h}</div>`; if (!tela.isConnected) document.body.append(tela); };
@@ -307,5 +300,5 @@ window.EQUIPE = !document.documentElement.dataset.servidor ? null : (() => {
       ok(false);
     });
   }
-  return {iniciar, salvar, sincronizar, buscarFoto, fotoGuardada, passo: () => { passoAntes = true; }, edita: () => !eu || eu.perfil !== 'consulta', perfil: () => eu?.perfil, _t: {junta, canon, diferencas}};
+  return {iniciar, salvar, sincronizar, buscarFoto, fotoGuardada, edita: () => !eu || eu.perfil !== 'tecnico', perfil: () => eu?.perfil, _t: {junta, canon, diferencas}};
 })();

@@ -6,7 +6,7 @@ import {mkdtemp, rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {conectar, cifrar} from '../banco.js';
+import {conectar, cifrar, criarTabelas} from '../banco.js';
 import {criarServidor} from '../servidor.js';
 
 const url = process.env.TESTE_DATABASE_URL; let srv, b, dir, H;
@@ -49,7 +49,7 @@ test('usuários: provisória obriga a trocar, desativar derruba, só admin', asy
   const eu = (await a('GET', '/api/eu')).j; assert.equal((await a('PATCH', '/api/usuarios/' + eu.id, {perfil: 'consulta'})).s, 400);
 });
 test('senha errada muitas vezes trava, mesmo tudo ao mesmo tempo', async () => {
-  await usuario('alvo', 'interno'); const c = cli();
+  await usuario('alvo', 'projetista'); const c = cli();
   const r = await Promise.all(Array.from({length: 12}, () => c('POST', '/api/entrar', {login: 'alvo', senha: 'errada'})));
   assert.equal(r.filter(x => x.s === 401).length, 8); assert.equal(r.filter(x => x.s === 429).length, 4);
   assert.equal((await c('POST', '/api/entrar', {login: 'alvo', senha: 'senha-boa-1'})).s, 429);
@@ -58,7 +58,7 @@ test('pedido de outro site é recusado', async () => {
   const a = await usuario('orig', 'admin'); assert.equal((await a('POST', '/api/sair', {}, {origin: 'https://mal.example'})).s, 403); assert.equal((await a('GET', '/api/eu')).s, 200);
 });
 test('mapa: grava, só o que mudou desce, versão velha é recusada, apagado desce', async () => {
-  const a = await usuario('m1', 'interno'), c = await usuario('m2', 'tecnico'); let e = await estado(a);
+  const a = await usuario('m1', 'projetista'), c = await usuario('m2', 'projetista'); let e = await estado(a);
   const r = await a('POST', '/api/rede', {desde: e.rev, epoca: e.epoca, itens: [cto('a1'), cto('a2')], apagar: []}); assert.equal(r.s, 200);
   assert.equal((await c('POST', '/api/rede', {desde: e.rev, epoca: e.epoca, itens: [cto('a3')]})).s, 409);
   let d = (await c('GET', `/api/rede?desde=${e.rev}&epoca=${e.epoca}`)).j; assert.deepEqual(d.itens.map(i => i.id), ['a1', 'a2']); assert.equal(d.tudo, false);
@@ -69,24 +69,30 @@ test('mapa: grava, só o que mudou desce, versão velha é recusada, apagado des
   d = (await a('GET', `/api/rede?desde=${d.rev}&epoca=${d.epoca}`)).j; assert.equal(d.tudo, true); assert.deepEqual(d.itens.map(i => i.id), ['a2']);
 });
 test('20 pessoas gravando juntas: ninguém perde nada', async () => {
-  const a = await usuario('j1', 'interno');
+  const a = await usuario('j1', 'projetista');
   await Promise.all(Array.from({length: 20}, async (_, n) => { for (;;) { const e = await estado(a); const r = await a('POST', '/api/rede', {desde: e.rev, epoca: e.epoca, itens: [cto('j' + n)]}); if (r.s === 200) return; assert.equal(r.s, 409); await new Promise(o => setTimeout(o, Math.random() * 60)); } }));
   assert.equal((await estado(a)).itens.filter(i => /^j\d/.test(i.id)).length, 20);
 });
-test('perfis: consulta não grava; técnico não mexe em POP', async () => {
-  const v = await usuario('p1', 'consulta'), t = await usuario('p2', 'tecnico'), a = await usuario('p3', 'interno'), pop = {...cto('pop9'), type: 'pop'};
+test('perfis: técnico só vê; projetista edita tudo, menos usuários', async () => {
+  const t = await usuario('p1', 'tecnico'), a = await usuario('p2', 'projetista'), pop = {...cto('pop9'), type: 'pop'};
   const g = async (c, itens, apagar = []) => { const e = await estado(c); return (await c('POST', '/api/rede', {desde: e.rev, epoca: e.epoca, itens, apagar})).s; };
-  assert.equal(await g(v, [cto('v')]), 403); assert.equal(await g(t, [pop]), 403); assert.equal(await g(a, [pop]), 200);
-  assert.equal(await g(t, [], ['pop9']), 403); assert.equal(await g(t, [cto('pop9')]), 403); assert.equal(await g(t, [cto('ok')]), 200);
+  assert.equal(await g(a, [pop, cto('ok')]), 200); assert.equal(await g(t, [cto('v')]), 403); assert.equal(await g(t, [], ['ok']), 403);
+  assert.ok((await estado(t)).itens.some(i => i.id === 'ok')); assert.equal(await g(a, [], ['pop9']), 200);
+  assert.equal((await a('GET', '/api/usuarios')).s, 403); assert.equal((await t('GET', '/api/usuarios')).s, 403);
+});
+test('perfis da primeira versão são convertidos', async () => {
+  await b.query('ALTER TABLE usuarios DROP CONSTRAINT usuarios_perfil_check'); await usuario('v1', 'interno'); await usuario('v2', 'consulta');
+  await criarTabelas(b); await criarTabelas(b);
+  assert.deepEqual((await b.query(`SELECT perfil FROM usuarios WHERE login IN ('v1','v2') ORDER BY login`)).rows.map(r => r.perfil), ['projetista', 'tecnico']);
 });
 test('dados inválidos não entram', async () => {
-  const a = await usuario('i1', 'interno'), e = await estado(a);
+  const a = await usuario('i1', 'projetista'), e = await estado(a);
   for (const i of [{...cto('x'), type: 'nada'}, {...cto('<b>')}, {...cto('x'), lat: 'a'}, {id: 'c', type: 'cabo', name: 'c', props: {}, coords: [[1, 2]]}, null]) assert.equal((await a('POST', '/api/rede', {desde: e.rev, epoca: e.epoca, itens: [i]})).s, 422);
   assert.equal((await estado(a)).rev, e.rev);
 });
 test('fotos: só imagem, só com login, nome seguro', async () => {
-  const a = await usuario('f1', 'tecnico'), jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(50)]);
-  assert.equal((await a('PUT', '/api/fotos/abc1', jpg)).s, 201); assert.equal((await a('PUT', '/api/fotos/abc2', Buffer.from('<script>'))).s, 415);
+  const a = await usuario('f1', 'projetista'), t = await usuario('f2', 'tecnico'), jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(50)]);
+  assert.equal((await t('PUT', '/api/fotos/abc1', jpg)).s, 403); assert.equal((await a('PUT', '/api/fotos/abc1', jpg)).s, 201); assert.equal((await t('GET', '/api/fotos/abc1')).s, 200); assert.equal((await a('PUT', '/api/fotos/abc2', Buffer.from('<script>'))).s, 415);
   assert.equal((await a('PUT', '/api/fotos/..%2f..%2fx', jpg)).s, 404); assert.equal((await a('GET', '/api/fotos/abc1')).h.get('content-type'), 'image/jpeg');
   assert.equal((await a('PUT', '/api/fotos/abc3', Buffer.concat([jpg, Buffer.alloc(11e6)])).catch(() => ({s: 413}))).s, 413);
 });

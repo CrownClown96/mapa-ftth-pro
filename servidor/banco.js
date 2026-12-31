@@ -6,7 +6,7 @@ import {promisify} from 'node:util';
 const sc = promisify(scrypt);
 const CUSTO = {N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024};
 
-export const PERFIS = ['admin', 'interno', 'tecnico', 'consulta'];
+export const PERFIS = ['admin', 'projetista', 'tecnico'];
 
 export function conectar(url = process.env.DATABASE_URL) {
   const b = new pg.Pool({connectionString: url, max: 10});
@@ -25,7 +25,7 @@ export async function criarTabelas(b) {
         login text NOT NULL UNIQUE,
         nome text NOT NULL,
         senha text NOT NULL,
-        perfil text NOT NULL CHECK (perfil IN ('admin','interno','tecnico','consulta')),
+        perfil text NOT NULL,
         ativo boolean NOT NULL DEFAULT true,
         trocar_senha boolean NOT NULL DEFAULT true,
         criado timestamptz NOT NULL DEFAULT now());
@@ -49,6 +49,11 @@ export async function criarTabelas(b) {
         rev bigint NOT NULL DEFAULT 0,
         epoca uuid NOT NULL DEFAULT gen_random_uuid());
       INSERT INTO config(id) VALUES (1) ON CONFLICT DO NOTHING;`);
+    // três perfis; quem instalou a primeira versão tinha 'interno' (vira projetista) e 'consulta' (vira técnico, que agora só visualiza)
+    await c.query(`
+      ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_perfil_check;
+      UPDATE usuarios SET perfil=CASE perfil WHEN 'interno' THEN 'projetista' ELSE 'tecnico' END WHERE perfil IN ('interno','consulta');
+      ALTER TABLE usuarios ADD CONSTRAINT usuarios_perfil_check CHECK (perfil IN ('admin','projetista','tecnico'));`);
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
 }

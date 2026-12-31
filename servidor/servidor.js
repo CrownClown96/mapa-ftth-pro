@@ -112,7 +112,7 @@ export async function criarServidor({banco, publico, fotos, seguro = true}) {
       throw new Erro(422, `${i.name}: posição inválida`, {id: i.id});
   }
   async function enviar(u, j) {
-    if (u.perfil === 'consulta') throw new Erro(403, 'Seu perfil é só de consulta');
+    if (u.perfil === 'tecnico') throw new Erro(403, 'Seu perfil só visualiza o mapa');
     const itens = j.itens ?? [], apagar = j.apagar ?? [];
     if (!Array.isArray(itens) || !Array.isArray(apagar) || !Number.isSafeInteger(j.desde) || apagar.some(x => typeof x !== 'string')) throw new Erro(400, 'Dados inválidos');
     itens.forEach(validarItem);
@@ -124,11 +124,6 @@ export async function criarServidor({banco, publico, fotos, seguro = true}) {
       const cfg = (await c.query('SELECT rev, epoca FROM config')).rows[0];
       // só grava quem já está com o mapa mais novo; senão o app baixa, junta e tenta de novo
       if (cfg.epoca !== j.epoca || +cfg.rev !== j.desde) throw new Erro(409, 'O mapa mudou');
-      if (u.perfil === 'tecnico') {
-        const ids = [...itens.map(i => i.id), ...apagar];
-        const r = await c.query(`SELECT 1 FROM itens WHERE id=ANY($1) AND tipo='pop' LIMIT 1`, [ids]);
-        if (r.rowCount || itens.some(i => i.type === 'pop')) throw new Erro(403, 'Só administrador ou interno altera o POP');
-      }
       if (!itens.length && !apagar.length) { await c.query('COMMIT'); return {rev: +cfg.rev}; }
       const rev = +cfg.rev + 1;
       if (itens.length) await c.query(`INSERT INTO itens(id,tipo,dados,rev)
@@ -190,7 +185,7 @@ export async function criarServidor({banco, publico, fotos, seguro = true}) {
         res.writeHead(200, {'Content-Type': tipoFoto(b) || 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'private, no-store'}); return res.end(b);
       }
       if (req.method === 'PUT') {
-        if (u.perfil === 'consulta') throw new Erro(403, 'Seu perfil é só de consulta');
+        if (u.perfil === 'tecnico') throw new Erro(403, 'Seu perfil só visualiza o mapa');
         const b = await corpo(req, 10 * MB); if (!tipoFoto(b)) throw new Erro(415, 'Isto não é uma foto');
         if (await access(f).then(() => true, () => false)) return ok({}); // foto não muda: a primeira vale
         const tmp = path.join(fotos, '.' + randomBytes(8).toString('hex'));
