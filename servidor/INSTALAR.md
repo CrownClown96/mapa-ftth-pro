@@ -59,9 +59,19 @@ sudo ls backups                                         # ver os backups
 sudo ./restaurar.sh backups/banco-AAAA-MM-DD_HHMMSS.dump  # voltar para um deles
 ```
 
-## 6. Dia a dia
+## 6. Atualizar pelo PowerShell
+A versão nova vem num arquivo só, `mapa-ftth.tar.gz`. No computador, com o arquivo em Downloads (troque `usuario` pelo usuário da VM):
+
+```powershell
+cd $HOME\Downloads
+scp mapa-ftth.tar.gz usuario@138.59.192.202:/tmp/
+ssh -t usuario@138.59.192.202 "sudo tar xzf /tmp/mapa-ftth.tar.gz -C /opt && sudo /opt/mapa-ftth-pro/servidor/atualizar.sh"
+```
+
+O mapa, os usuários, as fotos e os backups ficam fora do pacote e continuam como estão. Se a VM não aceitar a conexão, instale o SSH nela (`apt install -y openssh-server`) e libere a porta 22 só para o seu computador, a rede interna ou a VPN.
+
+## 7. Dia a dia
 ```bash
-sudo ./atualizar.sh                                            # instalar versão nova (faz backup antes)
 sudo docker compose ps                                         # ver se está tudo no ar
 sudo docker compose logs --tail 50 app web                     # ver erros
 sudo docker compose exec app node criar-admin.js joao.silva    # administrador perdeu a senha
