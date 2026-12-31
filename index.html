@@ -293,6 +293,7 @@ button.fold b,button.fold .fc,button.fold .dot{flex:none}button.fold .fs{margin-
 <input type="file" id="fImp" accept=".json,.geojson,.kml,application/json" hidden>
 <script src="lib/leaflet.js"></script>
 <script src="lib/leaflet-rotate.js"></script>
+<script src="equipe.js"></script>
 <script>
 {
 /* ---------- definições ---------- */
@@ -331,9 +332,18 @@ const fmtM=m=>m>=1000?(m/1000).toFixed(2).replace('.',',')+' km':Math.round(m)+'
 
 /* ---------- dados ---------- */
 let ext=null,join=null,db,hist=[],sel=null,mode=null,draft=null,gpsPos=null,gpsWatch=null,armed=null;
-function load(){try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s)}catch(e){}return null}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar no aparelho')}}
-function commit(){hist.push(JSON.stringify(db));if(hist.length>50)hist.shift()}
+/* EQ: login e mapa compartilhado (equipe.js); só existe quando o app vem do servidor da empresa */
+const EQ=window.EQUIPE||null,RO=()=>!!EQ&&!EQ.edita();/* RO: perfil que só visualiza */
+/* ações do painel que mudam o mapa ou baixam a rede inteira: fora do alcance de quem só visualiza */
+const ACT_ED=new Set('addFus addPlaca addSpl cabEmd cabSang clearDemo contJoin contNo del det expGeo expJson expKml ext fotoRm geoSave here imp legAdd notaRm odRm ponOff relPdf relXls rmFus rmPlaca rmSpl toCeo useSplF wipe'.split(' '));
+let remN=0;const remT=new Map();
+function load(){if(EQ)return{v:1,items:[]};try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s)}catch(e){}return null}
+function save(){if(EQ)return EQ.salvar();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar no aparelho')}}
+function commit(){hist.push({s:JSON.stringify(db),n:remN});if(hist.length>50)hist.shift()}
+/* volta ao passo anterior, sem desfazer o que outras pessoas mudaram depois dele */
+function stepBack(){const h=hist.pop();if(!h)return false;const a=JSON.parse(h.s);
+ if(remN>h.n){const now=new Map(db.items.map(i=>[i.id,i])),mx=id=>(remT.get(id)||0)>h.n;const its=a.items.filter(i=>!mx(i.id)||now.has(i.id)).map(i=>mx(i.id)?now.get(i.id):i),has=new Set(its.map(i=>i.id));for(const i of db.items)if(mx(i.id)&&!has.has(i.id))its.push(i);a.items=its}
+ db=a;return true}
 const get=id=>db.items.find(i=>i.id===id);
 const nextName=t=>{const p=T[t].p;let n=db.items.filter(i=>i.type===t).length+1;let nm;do{nm=p+'-'+String(n).padStart(2,'0');n++}while(db.items.some(i=>i.name===nm));return nm};
 function defaults(t){return{
@@ -375,7 +385,8 @@ function seed(){
  return {v:1,demo:true,items};
 }
 db=load()||seed();
-for(const i of db.items){if(T[i.type])i.props=Object.assign(defaults(i.type),i.props||{})}
+const normItem=i=>{if(T[i.type])i.props=Object.assign(defaults(i.type),i.props||{});return i};
+db.items.forEach(normItem);
 /* cabo dividido por caixa continua sendo o mesmo cabo: tira o /1, /2 dos trechos */
 {const g={};db.items.filter(i=>i.type==='cabo').forEach(c=>{const b=String(c.name).replace(/\/\d+$/,'');(g[b]=g[b]||[]).push(c)});
  for(const [b,l] of Object.entries(g))if(l.length>1&&l.some(c=>c.name!==b))l.forEach(c=>c.name=b)}
@@ -511,14 +522,14 @@ function renderMap(){
   b.bindTooltip(`${names.length} cabos neste trecho: `+names.map(c=>`${esc(c.name)} (${c.props.fibras} FO)`).join(', '),{direction:'top',offset:[0,-10]});
   b.bindPopup(`<b>${names.length} cabos neste trecho</b><br>`+names.map(c=>`<button class="link psel" data-id="${esc(c.id)}">${esc(c.name)}</button> ${c.props.fibras} FO · ${esc(c.props.modelo||'')}`).join('<br>'));gNet.addLayer(b)}
  for(const it of pts){
-  const m=L.marker([it.lat,it.lng],{icon:iconOf(it,it.id===sel),draggable:it.id===sel&&!mode,zIndexOffset:it.type==='cliente'?0:500});
+  const m=L.marker([it.lat,it.lng],{icon:iconOf(it,it.id===sel),draggable:it.id===sel&&!mode&&!RO(),zIndexOffset:it.type==='cliente'?0:500});
   m.on('click',e=>clickItem(it,e));
   m.on('dragend',()=>{const p=m.getLatLng();commit();moveNode(it,p.lat,p.lng);takeEnds(it);save();renderAll()});
   m.bindTooltip(esc(it.name)+(it.type==='cto'&&SIG.port[it.id]?' · '+dbm(SIG.port[it.id].p):'')+(it.type==='reserva'?' · '+(+it.props.metros||0)+' m':''),{direction:'top',offset:[0,-12],className:map.getZoom()>=17&&it.type!=='cliente'?'lbl':'',permanent:map.getZoom()>=17&&it.type!=='cliente'});
   gNet.addLayer(m);lay[it.id]=m;
  }
  const s=get(sel);
- if(s&&T[s.type].g==='ln'&&!mode){
+ if(s&&T[s.type].g==='ln'&&!mode&&!RO()){
   s.coords.forEach((c,k)=>{
    if((k===0&&s.from)||(k===s.coords.length-1&&s.to))return;
    const isEnd=ext&&ext.id===s.id&&ext.end&&k===(ext.end==='to'?s.coords.length-1:0);
@@ -1162,6 +1173,7 @@ function renderPanel(){
  const it=get(sel);$('#gT').textContent=it?it.name:'Rede';
  $('#pBody').innerHTML=it?detail(it):(tabsTop()+(view==='pops'?popsView():view==='rel'?relView():network(s)));
  hydrateFotos();
+ if(it&&RO())$('#pBody').querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true);
 }
 let q='';let grpMin=new Set();try{grpMin=new Set(JSON.parse(localStorage.getItem('ftth-grpmin')||'[]'))}catch(e){}
 function grpSave(){try{localStorage.setItem('ftth-grpmin',JSON.stringify([...grpMin]))}catch(e){}}
@@ -1176,8 +1188,8 @@ function network(s){
  ${ORDER.map(t=>{let l=list.filter(i=>i.type===t);if(t==='cabo'){const seen=new Set();l=l.filter(c=>{if(seen.has(c.name))return false;seen.add(c.name);return true}).map(c=>multi(c)?lancesOf(c)[0]:c)}if(!l.length)return'';const mn=!q&&grpMin.has(t);return `<button class="grp${mn?' min':''}" data-a="grpTog" data-k="${t}" aria-expanded="${!mn}"><span class="ar">▾</span>${T[t].full||T[t].l}<span class="ct">${l.length}</span></button>`+(mn?'':l.sort((a,b)=>a.name.localeCompare(b.name,'pt',{numeric:true})).map(i=>`<button class="item" data-sel="${esc(i.id)}">${T[t].g==='pt'?`<span class="mk mk-${t}" style="width:18px;height:18px;font-size:9px;flex:none">${t==='derivacao'||t==='cliente'?'':T[t].ch}</span>`:`<span style="width:18px;height:4px;background:${lineStyle(i).color};border-radius:2px;flex:none"></span>`}<span class="nm">${esc(i.name)}</span><span class="ds">${esc(desc(i))}</span></button>`).join(''))}).join('')||'<p class="mut">Nada encontrado.</p>'}</div>
  <div class="sec"><h3>Cálculo do sinal</h3><p class="mut" style="margin:0">Parte da potência do GBIC cadastrada no POP e desconta: fibra 0,30 dB/km (1490 nm), fusão 0,10 dB, conector 0,50 dB e splitters (1:2 3,7 · 1:4 7,3 · 1:8 10,5 · 1:16 13,7 · 1:32 17,1 dB). Faixas: verde até −25 dBm, amarelo até −27, vermelho abaixo (ONU B+ −28 dBm).</p></div>
  <div class="sec" id="gsec"><h3>Satélite do Google</h3>${gKey?`<p style="margin:0 0 6px">Chave salva neste aparelho (termina em <b>…${esc(gKey.slice(-4))}</b>). No botão de camadas do mapa, escolha <b>Satélite Google</b>.</p><div class="btns"><button class="btn" data-a="gTest">Testar chave</button><button class="btn dan ${armed==='gDel'?'arm':''}" data-a="gDel">${armed==='gDel'?'Toque de novo para remover':'Remover chave'}</button></div>`:`<p class="mut" style="margin:0 0 6px">Para ver o satélite do Google (ajuda a achar os postes), cole aqui a chave do Google Maps da empresa. Ela fica salva só neste aparelho.</p><input class="mini" id="gKeyIn" placeholder="Cole a chave (começa com AIza…)" autocomplete="off" spellcheck="false" style="font-size:16px;padding:9px 10px;width:100%;box-sizing:border-box"><div class="btns" style="margin-top:6px"><button class="btn pri" data-a="gSave">Salvar e usar</button></div>`}<p class="mut" style="margin:6px 0 0;font-size:13px">As imagens do Google não ficam guardadas para usar sem internet (regra do Google). Sem chave, use <b>Satélite Esri</b> ou <b>Satélite Esri (outra foto)</b>, que são grátis.</p></div>
- <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.</p>
- <p class="mut" style="margin:0 0 6px">Versão do app: 62 (29/12/2026)</p><div class="btns"><button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button><button class="btn" data-a="imp">Importar arquivo</button><button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?'Toque de novo para apagar tudo':'Apagar tudo'}</button></div></div>`;
+ <div class="sec"><h3>Dados</h3><p class="mut" style="margin-top:0">${EQ?'O mapa é compartilhado com a equipe pelo servidor. Sem internet, o que você mudar fica guardado neste aparelho e é enviado depois.':'Os dados ficam salvos neste aparelho. Exporte para fazer backup ou levar para outro aparelho.'}</p>
+ <p class="mut" style="margin:0 0 6px">Versão do app: 64 (31/12/2026)</p><div class="btns">${RO()?'':`<button class="btn" data-a="expJson">Backup (.json)</button><button class="btn" data-a="expKml">Google Earth (.kml)</button><button class="btn" data-a="expGeo">GeoJSON</button>`}${!EQ||!RO()?'<button class="btn" data-a="imp">Importar arquivo</button>':''}${!EQ||EQ.perfil()==='admin'?`<button class="btn dan ${armed==='wipe'?'arm':''}" data-a="wipe">${armed==='wipe'?(EQ?'Toque de novo: apaga para toda a equipe':'Toque de novo para apagar tudo'):'Apagar tudo'}</button>`:''}</div></div>`;
 }
 function desc(i){const p=i.props;
  if(i.type==='cto'){const u=Object.values(p.ocup).filter(Boolean).length,q=SIG.port[i.id];return `${isMix(i)?'CTO + CEO · ':''}${u}/${p.portas} portas${q?' · '+dbm(q.p):''}`}
@@ -1235,8 +1247,10 @@ function oltTab(it){const p=it.props,us=ponUse(it);let h=`<div class="sec"><div 
  return h+`<p class="mut" style="margin:10px 0 0">Toque em <b>● Online</b> numa PON para marcar que ela está fora: todas as CTOs dela ficam sem sinal no mapa e no diagrama. Para ligar uma fibra a uma porta: na aba do cabo, marque a fibra como PON e escolha a placa/porta.</p></div>`}
 /* ---------- fotos (IndexedDB) e anotações ---------- */
 let idbP=null;function idb(){return idbP=idbP||new Promise((ok,ko)=>{try{const r=indexedDB.open('ftth-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}})}
-const fGet=id=>idb().then(d=>new Promise(ok=>{const q=d.transaction('f').objectStore('f').get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)}));
-const fPut=(id,v)=>idb().then(d=>new Promise((ok,ko)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(v,id);t.oncomplete=ok;t.onerror=()=>ko(t.error)}));
+const fLoc=id=>idb().then(d=>new Promise(ok=>{const q=d.transaction('f').objectStore('f').get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)}));
+const fGet=async id=>await fLoc(id)||(EQ?EQ.buscarFoto(id):null);
+const fKeep=(id,v)=>idb().then(d=>new Promise((ok,ko)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(v,id);t.oncomplete=ok;t.onerror=()=>ko(t.error)}));
+const fPut=async(id,v)=>{await fKeep(id,v);if(EQ)await EQ.fotoGuardada(id)};
 function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL('image/jpeg',.72))};im.onerror=ko;im.src=u})}
 const fdate=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function fotoSec(it){const fs=it.props.fotos||[],ns=it.props.notas||[];
@@ -1296,7 +1310,7 @@ function popFibras(it,c){const p=it.props,fm=p.fib||{},n=+c.props.fibras,fpt=+c.
  return h+`<datalist id="ramais">${[...new Set(db.items.map(i=>i.props.ramal).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>`}
 function detail(it){
  const p=it.props,t=it.type;let h=`<div class="sec"><div class="row"><button class="btn sm" data-a="back">‹ Rede</button><span class="mut" style="margin-left:auto">${isMix(it)?'CTO + CEO de ramal':T[t].full||T[t].l}</span></div><h2 style="margin-top:10px">${esc(it.name)}</h2>`;
- if(T[t].g==='pt')h+=`<p class="mut" style="margin:0">${it.lat.toFixed(6)}, ${it.lng.toFixed(6)} · arraste o ícone para mover</p>`;
+ if(T[t].g==='pt')h+=`<p class="mut" style="margin:0">${it.lat.toFixed(6)}, ${it.lng.toFixed(6)}${RO()?'':' · arraste o ícone para mover'}</p>`;
  if(t==='pop'){const cs=linesAt(it.id).filter(l=>l.type==='cabo');if(!['dados','olt'].includes(popTab)&&!cs.some(c=>c.id===popTab))popTab='dados';
   h+=`</div><div class="tabs sc"><button class="tab ${popTab==='dados'?'on':''}" data-a="pTab" data-k="dados">Dados</button><button class="tab ${popTab==='olt'?'on':''}" data-a="pTab" data-k="olt">OLT (${(p.placas||[]).length} placas)</button>${cs.map(c=>`<button class="tab ${popTab===c.id?'on':''}" data-a="pTab" data-k="${esc(c.id)}"><i class="dot" style="background:${capColor(c.props.fibras)}"></i> ${esc(c.name)} · ${c.props.fibras} FO</button>`).join('')}</div>`;
   if(popTab==='olt')return h+oltTab(it);if(popTab!=='dados')return h+popFibras(it,get(popTab));h+='<div>'}
@@ -1317,7 +1331,7 @@ function detail(it){
    :`<div class="grid2">${fld('p.tipo','Tipo',p.tipo,'',['Drop flat','Drop circular','Drop compacto'])}${fld('p.reserva','Reserva (m)',p.reserva,'number')}</div>`;
   if(t==='cabo'){const fpt=+p.fpt||12,tn=Math.ceil(+p.fibras/fpt);h+=`<div class="f"><label>Tubos (${tn} × ${fpt} fibras)</label><div class="tubes">${Array.from({length:tn},(_,k)=>{const a=k*fpt+1,b=Math.min(+p.fibras,(k+1)*fpt);return `<span class="tube"><i class="dot" style="background:${p.tubos==='Sem cor'?'transparent':ABNT_HEX[k%12]}"></i>${p.tubos==='Sem cor'?'Tubo '+(k+1):'T'+(k+1)+' '+ABNT[k%12]+(k>=12?' listrado':'')} <span class="mut">F${a}–${b}</span></span>`}).join('')}</div><label style="margin-top:6px">Fibras dentro de cada tubo</label><div class="tubes">${Array.from({length:Math.min(fpt,+p.fibras)},(_,i)=>`<span class="tube">${dot(ABNT_HEX[i])}${i+1} ${ABNT[i]}</span>`).join('')}</div></div>`}
   if(multi(it)){const ls=lancesOf(it);h+=`<div class="f"><label>Este cabo passa por ${ls.length-1} caixa${ls.length>2?'s':''} · total ${fmtM(ls.reduce((a,l)=>a+lenM(l),0))} com reserva</label>${ls.map(l=>`<button class="item ${l===it?'on':''}" data-sel="${esc(l.id)}"><span class="nm">Trecho ${esc(trecho(l))}</span><span class="ds">${fmtM(lenM(l))}${l===it?' · você está aqui':''}</span></button>`).join('')}<p class="mut" style="margin:4px 0 0">É o mesmo cabo e a mesma numeração de fibras. Nome, fibras e tubos alterados aqui valem para todos os trechos.</p></div>`}
-  h+=`<p class="mut" style="margin:0 0 10px">Arraste os pontos brancos no mapa para ajustar o traçado.</p>`;
+  if(!RO())h+=`<p class="mut" style="margin:0 0 10px">Arraste os pontos brancos no mapa para ajustar o traçado.</p>`;
  }
  const extra=t==='cabo'?[get(it.from),get(it.to)].map(B=>{const q=contPair(B);return q&&(q.feed===it||q.out===it)?`<div class="sec">${contBanner(B)}</div>`:''}).join('')+cfSec(it):'';
  h+=fld('obs','Observações',it.obs,'area')+`</div>`+extra;
@@ -1592,7 +1606,7 @@ pb.addEventListener('change',e=>{const el=e.target,it=get(sel);if(!it)return;if(
 });
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-sel]');if(s&&pb.contains(s)){select(s.dataset.sel,true);return}
- const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!pb.contains(e.target))return;const it=get(sel);
+ const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!pb.contains(e.target))return;if(ACT_ED.has(a)&&RO())return toast('Seu perfil só visualiza o mapa');const it=get(sel);
  if(a!=='del'&&a!=='wipe'&&a!=='fotoRm'&&a!=='gDel'&&a!=='toCeo')armed=null;
  ({back(){sel=null;renderAll()},
   vRede(){view='rede';renderPanel()},
@@ -1700,10 +1714,10 @@ $('#bGps').addEventListener('click',()=>{
   ()=>{toast('Não foi possível obter o GPS. Verifique a permissão de localização.');$('#bGps').classList.remove('on');gpsWatch=null},{enableHighAccuracy:true});
 });
 $('#bUndo').addEventListener('click',()=>{if(draft&&draft.coords.length){draft.coords.pop();draft.ids.pop();drawDraft();renderHint();return}
- if(!hist.length)return toast('Nada para desfazer');db=JSON.parse(hist.pop());det=null;if(ext){ext=null}renderHint();if(sel&&!get(sel))sel=null;save();renderAll();toast('Desfeito')});
+ if(!stepBack())return toast('Nada para desfazer');det=null;if(ext){ext=null}renderHint();if(sel&&!get(sel))sel=null;save();renderAll();toast('Desfeito')});
 $('#bFit').addEventListener('click',fit);
 $('#dClose').addEventListener('click',()=>{$('#diag').hidden=true});
-$('#dBody').addEventListener('click',e=>{const xb=e.target.closest('[data-ext]');if(xb){const B=get(sel);if(!B)return;dExt=dExt===B.id?null:B.id;drawDiag(B);return}const dg=e.target.closest('[data-dg]');if(dg){const B=get(dg.dataset.dg);if(!B)return;if(B.type==='pop'){toast('O POP não tem diagrama de fusão.');return}select(B.id);openDiag(B);$('#dBody').scrollTop=0;return}const np=e.target.closest('[data-np]');if(np){const B=get(sel);if(!B)return;commit();B.props.portas=+np.dataset.np;save();renderAll();drawDiag(B);toast('CTO com '+B.props.portas+' portas.');return}const b=e.target.closest('[data-dl]');if(!b)return;const l=get(b.dataset.dl),B=get(sel);if(!l)return;commit();db.items=db.items.filter(i=>i!==l);save();renderAll();if(B)drawDiag(B);toast('Trecho apagado. Use Desfazer se precisar.')});
+$('#dBody').addEventListener('click',e=>{const xb=e.target.closest('[data-ext]');if(xb){const B=get(sel);if(!B)return;dExt=dExt===B.id?null:B.id;drawDiag(B);return}const dg=e.target.closest('[data-dg]');if(dg){const B=get(dg.dataset.dg);if(!B)return;if(B.type==='pop'){toast('O POP não tem diagrama de fusão.');return}select(B.id);openDiag(B);$('#dBody').scrollTop=0;return}const np=e.target.closest('[data-np]');if(np){const B=get(sel);if(!B||RO())return;commit();B.props.portas=+np.dataset.np;save();renderAll();drawDiag(B);toast('CTO com '+B.props.portas+' portas.');return}const b=e.target.closest('[data-dl]');if(!b||RO())return;const l=get(b.dataset.dl),B=get(sel);if(!l)return;commit();db.items=db.items.filter(i=>i!==l);save();renderAll();if(B)drawDiag(B);toast('Trecho apagado. Use Desfazer se precisar.')});
 $('#dPrint').addEventListener('click',()=>{try{window.print()}catch(e){toast('Use o menu do navegador para imprimir')}});
 /* tema: automático (segue o aparelho) -> claro -> escuro */
 const TH=['auto','light','dark'],THL={auto:'Automático',light:'Claro',dark:'Escuro'};
@@ -1748,7 +1762,7 @@ $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
     else if(g.type==='LineString')add.push(mk(typ,pr.nome||pr.name,{ln:g.coordinates.map(c=>[c[1],c[0]])},pr.dados))}}
    else throw new Error('formato')}
   if(!add.length)return toast('Nenhum elemento encontrado no arquivo');
-  commit();if(db.demo){db.items=[];db.demo=false}db.items.push(...add);linkEnds(add,tol);save();sel=null;renderAll();fit();toast(`${add.length} elementos importados de ${f.name}`)
+  commit();if(db.demo){db.items=[];db.demo=false}add.forEach(normItem);db.items.push(...add);linkEnds(add,tol);save();sel=null;renderAll();fit();toast(`${add.length} elementos importados de ${f.name}`)
  }catch(err){toast('Não consegui ler este arquivo. Use .json, .geojson ou .kml')}
 });
 
@@ -1780,10 +1794,16 @@ function repairCabos(){let ch=0;const D=(a,b)=>L.latLng(a).distanceTo(L.latLng(b
     for(const x of db.items){for(const f of (x.props&&x.props.fusoes)||[])for(const e of [f.a,f.b])if(e.c===b.id)e.c=a.id;if(x.type==='reserva'&&x.props.cabo===b.id)x.props.cabo=a.id}
     db.items=db.items.filter(i=>i!==b);ch++;done=true;break}if(done)break}if(!done)break}
  if(ch)save();return ch}
-function renderAll(){migDist();repairCabos();fixFusRefs();calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else{trace.r=r;if(trace.ram){trace.cut=ramalCut(t,r);if(trace.cut<0)trace=null}}drawTrace()}drawLegs();if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
+function renderAll(){if(!RO()){migDist();repairCabos();fixFusRefs()}calcSignal();calcOwn();calcShared();if(fibView&&fibView.c!==sel){fibView=null}drawFib();if(trace){const t=get(trace.id);const r=t&&recOf(t);if(!r||trace.id!==sel)trace=null;else{trace.r=r;if(trace.ram){trace.cut=ramalCut(t,r);if(trace.cut<0)trace=null}}drawTrace()}drawLegs();if(db.demo&&db.items.some(i=>!/^(pop1|ceo1|cto\d|cli\d|cb\d|dr\d|sp1)$/.test(i.id)))db.demo=false;renderMap();renderPanel()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(null);else if(sel){sel=null;renderAll()}}
  if(e.key==='Enter'&&draft&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))finishLine()});
 fit();renderAll();
+if(EQ)EQ.iniciar({T,get db(){return db},set db(v){db=v},norm:normItem,nextName,toast,fit,
+ render(){if(sel&&!get(sel))sel=null;if(cont&&!get(cont))cont=null;renderHint();renderAll()},
+ ocupado:()=>!!(draft&&draft.coords&&draft.coords.length||ext||join||det||pending),
+ soltarEdicao(){ext=join=cont=det=pending=null;if(mode)setMode(null)},
+ tocados(ids){if(!ids.size)return;remN++;ids.forEach(i=>remT.set(i,remN))},
+ fotoLocal:fLoc,fotoGuardar:fKeep,fotosLimpar:()=>idb().then(d=>new Promise(ok=>{const t=d.transaction('f','readwrite');t.objectStore('f').clear();t.oncomplete=t.onerror=ok}))});
 if(window.innerWidth>760)$('#panel').classList.remove('min');
 if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});let rl=false;if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload()}})}
 }

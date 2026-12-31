@@ -1,0 +1,17 @@
+# Usado enquanto não há domínio: o endereço é o próprio IP público
+{
+	# quem abre pelo IP não informa o nome do site; sem isto o Caddy não acha o certificado
+	default_sni {$DOMINIO}
+}
+{$DOMINIO} {
+	tls {
+		# certificado do Let's Encrypt para IP (vale 6 dias, renova sozinho)
+		issuer acme {
+			profile shortlived
+		}
+		# se ele não sair, a conexão continua criptografada, mas o navegador mostra um aviso
+		issuer internal
+	}
+	encode zstd gzip
+	reverse_proxy app:3000
+}

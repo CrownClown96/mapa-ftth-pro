@@ -1,0 +1,47 @@
+name: mapa-ftth
+x-log: &log
+  driver: json-file
+  options: {max-size: 10m, max-file: "3"}
+services:
+  banco:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *log
+    environment: &pg
+      POSTGRES_USER: ftth
+      POSTGRES_DB: ftth
+      POSTGRES_PASSWORD: ${SENHA_BANCO:?rode o instalar.sh}
+      TZ: America/Sao_Paulo
+    volumes: [banco:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U ftth -h 127.0.0.1]
+      interval: 5s
+      retries: 20
+  app:
+    build: {context: .., dockerfile: servidor/Dockerfile}
+    restart: unless-stopped
+    logging: *log
+    environment:
+      DATABASE_URL: postgres://ftth:${SENHA_BANCO}@banco:5432/ftth
+      TZ: America/Sao_Paulo
+    volumes: [fotos:/dados/fotos]
+    depends_on: {banco: {condition: service_healthy}}
+  # único que fica aberto para a internet (portas 80 e 443); cuida do certificado HTTPS sozinho
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *log
+    environment: {DOMINIO: "${DOMINIO:?rode o instalar.sh}"}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro", "certificados:/data"]
+    depends_on: [app]
+  # cópia diária às 2h em servidor/backups (banco dos últimos 14 dias + fotos)
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *log
+    environment: {<<: *pg, PGHOST: banco, PGUSER: ftth, PGDATABASE: ftth, PGPASSWORD: "${SENHA_BANCO}"}
+    entrypoint: [sh, /backup.sh]
+    volumes: [./backup.sh:/backup.sh:ro, ./backups:/backups, fotos:/fotos:ro]
+    depends_on: {banco: {condition: service_healthy}}
+volumes: {banco: {}, fotos: {}, certificados: {}}
