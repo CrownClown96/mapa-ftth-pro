@@ -33,7 +33,7 @@ services:
     logging: *log
     environment: {DOMINIO: "${DOMINIO:?rode o instalar.sh}"}
     ports: ["80:80", "443:443", "443:443/udp"]
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, certificados:/data]
+    volumes: ["./${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro", "certificados:/data"]
     depends_on: [app]
   # cópia diária às 2h em servidor/backups (banco dos últimos 14 dias + fotos)
   backup:

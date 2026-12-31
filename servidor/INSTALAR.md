@@ -5,6 +5,18 @@
 - **Endereço (domínio)**: crie um registro DNS tipo **A**, por exemplo `mapa.suaempresa.com.br`, apontando para o IP público da VM. Pode ser um subdomínio do site que a empresa já tem, sem custo. Sem isso não há HTTPS, e sem HTTPS o celular não libera o GPS nem a instalação do app.
 - **Firewall**: libere para a internet só as portas **80** e **443**. Deixe o SSH (22) só para a rede interna ou VPN. O banco de dados não fica exposto.
 
+### Ainda sem domínio?
+Dá para instalar só com o IP público: quando o instalador perguntar o endereço, digite o IP. A conexão já fica criptografada. Se o navegador mostrar um aviso de certificado, o certificado para IP não saiu: confira se as portas 80 e 443 chegam na VM. Com o aviso, o app não instala no celular nem abre sem internet.
+
+Quando tiver o domínio apontando para a VM:
+
+```bash
+cd /opt/mapa-ftth-pro/servidor
+sudo ./instalar.sh mapa.suaempresa.com.br
+```
+
+Mapa, fotos, usuários e senhas continuam. Como o endereço muda, **antes de trocar** peça para todos abrirem o app com internet e esperarem a bolinha verde: o que não foi enviado fica preso no endereço antigo. Depois cada um entra de novo pelo endereço novo.
+
 ## 2. Instalar
 Na VM:
 

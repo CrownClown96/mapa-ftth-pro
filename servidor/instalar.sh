@@ -8,13 +8,16 @@ if ! docker compose version >/dev/null 2>&1; then
   apt-get update -q && apt-get install -yq docker.io docker-compose-v2 || apt-get install -yq docker.io docker-compose
   systemctl enable --now docker
 fi
-if [ ! -f .env ]; then
-  read -rp "Endereço do sistema (ex.: mapa.suaempresa.com.br): " D
-  D=$(printf %s "$D" | tr 'A-Z' 'a-z' | sed 's#^https\?://##; s#/.*##; s/[[:space:]]//g')
-  [[ "$D" =~ ^[a-z0-9.-]+$ ]] || { echo "Endereço inválido"; exit 1; }
-  (umask 077; printf 'DOMINIO=%s\nSENHA_BANCO=%s\n' "$D" "$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')" > .env)
-fi
-D=$(sed -n 's/^DOMINIO=//p' .env)
+# endereço: na primeira vez pergunta; depois, para trocar: ./instalar.sh novo.endereco.com.br
+D=${1:-}
+[ -n "$D" ] || D=$(sed -n 's/^DOMINIO=//p' .env 2>/dev/null || true)
+[ -n "$D" ] || read -rp "Endereço do sistema (domínio ou, por enquanto, o IP público): " D
+D=$(printf %s "$D" | tr 'A-Z' 'a-z' | sed 's#^https\?://##; s#/.*##; s/[[:space:]]//g')
+[[ "$D" =~ ^[a-z0-9.-]+$ ]] || { echo "Endereço inválido"; exit 1; }
+C=Caddyfile; [[ "$D" =~ ^[0-9.]+$ ]] && C=Caddyfile.ip
+S=$(sed -n 's/^SENHA_BANCO=//p' .env 2>/dev/null || true)
+[ -n "$S" ] || S=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')
+(umask 077; printf 'DOMINIO=%s\nCADDYFILE=%s\nSENHA_BANCO=%s\n' "$D" "$C" "$S" > .env.novo); mv .env.novo .env
 if ! getent ahosts "$D" >/dev/null; then echo "AVISO: $D ainda não aponta para nenhum IP. Crie o registro no DNS; o certificado HTTPS sai sozinho depois disso."; fi
 mkdir -p backups; chmod 700 backups
 echo "== Montando e ligando o sistema"
