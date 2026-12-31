@@ -13,8 +13,12 @@ App web (PWA) para mapear redes FTTH. Funciona no navegador do celular e do comp
 - Desfazer, exportar backup (.json), Google Earth (.kml) e GeoJSON; importar .json, .geojson e .kml.
 - Funciona sem sinal depois do primeiro acesso (app e trechos de mapa já vistos).
 
+## Dois jeitos de usar
+- **Servidor da empresa** (pasta `servidor/`): login, perfis e mapa compartilhado com a equipe. Instalação em [servidor/INSTALAR.md](servidor/INSTALAR.md).
+- **Só os arquivos** (GitHub Pages ou outra hospedagem estática): sem login, dados salvos só no aparelho.
+
 ## Suposições desta versão (confirmar)
-1. Dados ficam salvos **no próprio aparelho**. Ainda não há sincronização entre a equipe nem login.
+1. Sem o servidor, os dados ficam salvos **no próprio aparelho**.
 2. Splitters e fusões ficam **dentro** de CEOs e CTOs (não são pontos soltos no mapa).
 3. Derivação é um ponto no cabo (sangria) sem detalhes internos.
 4. A rede de exemplo (Campinas/SP) é só para demonstração: botão "Começar do zero".
