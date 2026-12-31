@@ -200,6 +200,7 @@ window.EQUIPE = !document.documentElement.dataset.servidor ? null : (() => {
 #bEq i{width:10px;height:10px;border-radius:50%;background:#94a3b8;flex:none}#bEq[data-e=ok] i{background:#22c55e}#bEq[data-e=enviando] i,#bEq[data-e=espera] i{background:#facc15}#bEq[data-e=fora] i{background:#fb923c}#bEq[data-e=erro] i,#bEq[data-e=ruim] i,#bEq[data-e=login] i{background:#ef4444}
 @media(max-width:760px){header{gap:6px}header h1{font-size:16px;overflow:hidden;text-overflow:ellipsis}.hb{padding:0 8px}}
 [data-perfil=tecnico] :is(#tools,#bUndo,.contb,.tip,.grip,[data-nota],[data-np],[data-dl],[data-a=addFus],[data-a=addPlaca],[data-a=addSpl],[data-a=cabEmd],[data-a=cabSang],[data-a=clearDemo],[data-a=del],[data-a=det],[data-a=ext],[data-a=fotoRm],[data-a=geoSave],[data-a=here],[data-a=notaRm],[data-a=odRm],[data-a=relPdf],[data-a=relXls],[data-a=rmFus],[data-a=rmPlaca],[data-a=rmSpl],[data-a=toCeo],[data-a=useSplF]),[data-perfil=tecnico] #panel label:has([data-foto-add]),[data-perfil=tecnico] .sec:has(#geoF){display:none!important}
+[data-perfil=tecnico] #app{grid-template-rows:auto 1fr}
 [data-perfil=tecnico] :is([data-a=ponOff],[data-a=legAdd]){pointer-events:none}[data-perfil=tecnico] #panel :disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background:var(--soft)}
 </style>`);
   const tela = document.createElement('div'); tela.id = 'eqTela';
